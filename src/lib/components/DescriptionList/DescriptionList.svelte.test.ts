@@ -5,6 +5,9 @@ import { createRawSnippet } from "svelte";
 import DescriptionList, {
 	type DescriptionListSnippetArg,
 } from "./DescriptionList.svelte";
+// Component CSS is not loaded by browser tests on its own; the value-alignment test
+// below asserts computed styles, so it is imported here (as ListGroup does).
+import "./index.css";
 
 // DescriptionList renders a plain <dl class="stuic-description-list"> with no ARIA role
 // of its own (a <dl> already has list semantics), so we locate the root by its base
@@ -13,9 +16,9 @@ import DescriptionList, {
 // (wrap / emphasis); the CSS selects structurally (`dl > div > dt`), which is why the
 // hand-written `children` form gets the same rendering.
 //
-// NOTE: browser tests do not load the component's index.css, so the container query
-// itself (the `auto` -> columns flip) is not observable here — only the attribute
-// contract it is driven by. The layout is exercised on the demo page instead.
+// NOTE: the theme is not loaded, so color tokens (and the rules drawn with them) do not
+// resolve here. Most tests assert the attribute contract; the one computed-style test
+// is value alignment, which depends on the `auto` container-query flip.
 
 const text = (s: string) =>
 	createRawSnippet(() => ({ render: () => `<span>${s}</span>` }));
@@ -396,4 +399,41 @@ test("a snippet description is not dropped", async () => {
 	const dds = container.querySelectorAll("dd");
 	expect(dds).toHaveLength(2);
 	expect(dds[1].textContent).toBe("qualifier");
+});
+
+test('valueAlign="end" aligns the value only while the row is in columns', async () => {
+	const items = [{ label: "L", value: "V", description: "D" }];
+	// both <dd>s: the value and its description line
+	const align = (c: HTMLElement) =>
+		[...c.querySelectorAll("dd")].map((dd) => getComputedStyle(dd).textAlign);
+
+	const columns = await render(DescriptionList, {
+		items,
+		layout: "columns",
+		valueAlign: "end",
+	});
+	expect(align(columns.container)).toEqual(["end", "end"]);
+
+	// stacked: there is no value column — the value starts under its label
+	const stacked = await render(DescriptionList, {
+		items,
+		layout: "stacked",
+		valueAlign: "end",
+	});
+	expect(align(stacked.container)).toEqual(["start", "start"]);
+
+	// auto: the list's own width against columnsFrom="xs" (20rem = 320px)
+	for (const [width, expected] of [
+		[400, "end"],
+		[200, "start"],
+	] as const) {
+		const { container } = await render(DescriptionList, {
+			items,
+			layout: "auto",
+			columnsFrom: "xs",
+			valueAlign: "end",
+			style: `width: ${width}px;`,
+		});
+		await expect.poll(() => align(container)).toEqual([expected, expected]);
+	}
 });

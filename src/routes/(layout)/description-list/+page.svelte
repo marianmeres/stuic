@@ -46,6 +46,14 @@
 		},
 	];
 
+	const subscription: DescriptionListItem[] = [
+		{ label: "Plan", value: "Pro (annual)" },
+		{ label: "Seats", value: 12, description: "of 25 included" },
+		{ label: "Next invoice", value: "14 Jan 2027" },
+		{ label: "Amount", value: "€1,188.00" },
+		{ label: "Payment method", value: "Visa •••• 4242" },
+	];
+
 	const customer: DescriptionListItem[] = [
 		{ label: "Name", value: "Alice Novak" },
 		{ label: "Email", value: "alice@example.com" },
@@ -59,6 +67,7 @@
 	let paneSize = $state(28);
 	let layout = $state<"auto" | "stacked" | "columns">("auto");
 	let divide = $state<"none" | "inside" | "outside">("inside");
+	let valueAlign = $state<"start" | "end">("start");
 </script>
 
 <div class="space-y-16 py-8">
@@ -111,6 +120,8 @@
 			(always label over value), <code>"columns"</code> (always beside).
 			<code>divide</code>: <code>"inside"</code> draws n−1 rules (a list in a box),
 			<code>"outside"</code> n+1 (a list loose on a page), <code>"none"</code> zero.
+			<code>valueAlign</code>: <code>"end"</code> right-aligns the value column, so it only
+			shows while the rows are in columns — a stacked value stays under its label.
 		</p>
 		<div class="flex flex-wrap gap-4 mb-4 text-sm">
 			<label class="flex items-center gap-2">
@@ -135,9 +146,19 @@
 					<option value="none">none</option>
 				</select>
 			</label>
+			<label class="flex items-center gap-2">
+				valueAlign
+				<select
+					bind:value={valueAlign}
+					class="border rounded px-2 py-1 bg-transparent border-neutral-300 dark:border-neutral-700"
+				>
+					<option value="start">start</option>
+					<option value="end">end</option>
+				</select>
+			</label>
 		</div>
 		<div class="max-w-2xl rounded border p-4 border-neutral-200 dark:border-neutral-700">
-			<DescriptionList class="text-sm" items={customer} {layout} {divide} />
+			<DescriptionList class="text-sm" items={customer} {layout} {divide} {valueAlign} />
 		</div>
 	</section>
 
@@ -161,6 +182,37 @@
 				divide="none"
 				classValue="tabular-nums"
 				style="--stuic-description-list-label-width: 1fr;"
+			/>
+		</div>
+	</section>
+
+	<hr class="border-neutral-200 dark:border-neutral-700" />
+
+	<!-- Right-aligned values with a rule between rows -->
+	<section>
+		<h2 class="text-xl font-semibold mb-2">Right-aligned values, rule between rows</h2>
+		<p class="text-sm text-neutral-500 mb-4">
+			<code>layout="auto" columnsFrom="xs" valueAlign="end" divide="inside"</code> — props
+			only, no tokens. Drag the box's bottom-right corner: below 20rem of the list's own
+			width each label goes above its value, and the value moves back to the start, under
+			its label — <code>valueAlign</code> aligns the value <em>column</em>, so it only
+			holds while there is one. <code>divide="inside"</code>
+			is the default and draws a hairline between rows only (the box supplies the outer edge);
+			the description line under
+			<em>Seats</em> follows the value's alignment. <code>classValue="tabular-nums"</code>
+			keeps the digits of right-aligned numbers lined up.
+		</p>
+		<div
+			class="max-w-md min-w-48 resize-x overflow-auto rounded border p-4 border-neutral-200 dark:border-neutral-700"
+		>
+			<DescriptionList
+				class="text-sm"
+				items={subscription}
+				layout="auto"
+				columnsFrom="xs"
+				valueAlign="end"
+				divide="inside"
+				classValue="tabular-nums"
 			/>
 		</div>
 	</section>

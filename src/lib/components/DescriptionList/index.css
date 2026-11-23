@@ -124,6 +124,11 @@
 		.stuic-description-list[data-layout="auto"][data-columns-from="xs"] > div > dd + dd {
 			grid-column: 2;
 		}
+		.stuic-description-list[data-layout="auto"][data-columns-from="xs"][data-value-align="end"]
+			> div
+			> dd {
+			text-align: end;
+		}
 	}
 
 	@container stuic-description-list (min-width: 24rem) {
@@ -137,6 +142,11 @@
 		}
 		.stuic-description-list[data-layout="auto"][data-columns-from="sm"] > div > dd + dd {
 			grid-column: 2;
+		}
+		.stuic-description-list[data-layout="auto"][data-columns-from="sm"][data-value-align="end"]
+			> div
+			> dd {
+			text-align: end;
 		}
 	}
 
@@ -152,6 +162,11 @@
 		.stuic-description-list[data-layout="auto"][data-columns-from="md"] > div > dd + dd {
 			grid-column: 2;
 		}
+		.stuic-description-list[data-layout="auto"][data-columns-from="md"][data-value-align="end"]
+			> div
+			> dd {
+			text-align: end;
+		}
 	}
 
 	@container stuic-description-list (min-width: 32rem) {
@@ -166,6 +181,11 @@
 		.stuic-description-list[data-layout="auto"][data-columns-from="lg"] > div > dd + dd {
 			grid-column: 2;
 		}
+		.stuic-description-list[data-layout="auto"][data-columns-from="lg"][data-value-align="end"]
+			> div
+			> dd {
+			text-align: end;
+		}
 	}
 
 	@container stuic-description-list (min-width: 36rem) {
@@ -179,6 +199,11 @@
 		}
 		.stuic-description-list[data-layout="auto"][data-columns-from="xl"] > div > dd + dd {
 			grid-column: 2;
+		}
+		.stuic-description-list[data-layout="auto"][data-columns-from="xl"][data-value-align="end"]
+			> div
+			> dd {
+			text-align: end;
 		}
 	}
 
@@ -250,7 +275,10 @@
 	   VALUE ALIGNMENT + EMPHASIS (the totals shape)
 	   ============================================================================ */
 
-	.stuic-description-list[data-value-align="end"] > div > dd {
+	/* `end` aligns the value COLUMN, so it holds only while there is one: `columns`
+	   here, `auto` inside each @container block above. Stacked, the value sits under
+	   its label and starts where the label starts. */
+	.stuic-description-list[data-layout="columns"][data-value-align="end"] > div > dd {
 		text-align: end;
 	}
 

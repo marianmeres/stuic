@@ -18,26 +18,26 @@ table is a table.
 
 ## Props
 
-| Prop               | Type                                   | Default      | Description                                                                                    |
-| ------------------ | -------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------- |
-| `items`            | `DescriptionListItem[]`                | -            | The rows, in order. Data-driven form                                                           |
-| `children`         | `Snippet`                              | -            | Compositional form: rendered inside the `<dl>` _instead of_ `items`                            |
-| `layout`           | `"auto" \| "stacked" \| "columns"`     | `"auto"`     | Label over value, label beside value, or the former until the list is `columnsFrom` wide       |
-| `columnsFrom`      | `"xs" \| "sm" \| "md" \| "lg" \| "xl"` | `"sm"`       | The **list's own** width at which `"auto"` flips: 20 / 24 / 28 / 32 / 36rem. Only for `"auto"` |
-| `divide`           | `"none" \| "inside" \| "outside"`      | `"inside"`   | Hairlines between rows only, around the whole list as well, or none                            |
-| `wrap`             | `"anywhere" \| "truncate" \| "normal"` | `"anywhere"` | How a long value behaves. Per-row override via `item.wrap`                                     |
-| `valueAlign`       | `"start" \| "end"`                     | `"start"`    | Text alignment of the value column (`"end"` is the totals shape)                               |
-| `emptyValue`       | `THC`                                  | `"—"`        | Rendered when an item's `value` is `undefined`, `null` or `""`. Pass `""` for an empty cell    |
-| `renderLabel`      | `Snippet<[DescriptionListSnippetArg]>` | -            | Override the `<dt>` content for every row                                                      |
-| `renderValue`      | `Snippet<[DescriptionListSnippetArg]>` | -            | Override the value `<dd>` content for every row                                                |
-| `renderItem`       | `Snippet<[DescriptionListSnippetArg]>` | -            | Override the whole row _content_ (the `<div>` stays — it is what the grid is on)               |
-| `unstyled`         | `boolean`                              | `false`      | Skip all default styling (no classes, no data attributes)                                      |
-| `class`            | `string`                               | -            | Additional CSS classes on the `<dl>` (merged via twMerge)                                      |
-| `classItem`        | `string`                               | -            | Class for every row `<div>`                                                                    |
-| `classLabel`       | `string`                               | -            | Class for every `<dt>`                                                                         |
-| `classValue`       | `string`                               | -            | Class for every value `<dd>`                                                                   |
-| `classDescription` | `string`                               | -            | Class for every description `<dd>`                                                             |
-| `el`               | `HTMLDListElement`                     | -            | Element reference (bindable)                                                                   |
+| Prop               | Type                                   | Default      | Description                                                                                                                  |
+| ------------------ | -------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `items`            | `DescriptionListItem[]`                | -            | The rows, in order. Data-driven form                                                                                         |
+| `children`         | `Snippet`                              | -            | Compositional form: rendered inside the `<dl>` _instead of_ `items`                                                          |
+| `layout`           | `"auto" \| "stacked" \| "columns"`     | `"auto"`     | Label over value, label beside value, or the former until the list is `columnsFrom` wide                                     |
+| `columnsFrom`      | `"xs" \| "sm" \| "md" \| "lg" \| "xl"` | `"sm"`       | The **list's own** width at which `"auto"` flips: 20 / 24 / 28 / 32 / 36rem. Only for `"auto"`                               |
+| `divide`           | `"none" \| "inside" \| "outside"`      | `"inside"`   | Hairlines between rows only, around the whole list as well, or none                                                          |
+| `wrap`             | `"anywhere" \| "truncate" \| "normal"` | `"anywhere"` | How a long value behaves. Per-row override via `item.wrap`                                                                   |
+| `valueAlign`       | `"start" \| "end"`                     | `"start"`    | Text alignment of the value column (`"end"` is the totals shape). Columns state only: a stacked value starts under its label |
+| `emptyValue`       | `THC`                                  | `"—"`        | Rendered when an item's `value` is `undefined`, `null` or `""`. Pass `""` for an empty cell                                  |
+| `renderLabel`      | `Snippet<[DescriptionListSnippetArg]>` | -            | Override the `<dt>` content for every row                                                                                    |
+| `renderValue`      | `Snippet<[DescriptionListSnippetArg]>` | -            | Override the value `<dd>` content for every row                                                                              |
+| `renderItem`       | `Snippet<[DescriptionListSnippetArg]>` | -            | Override the whole row _content_ (the `<div>` stays — it is what the grid is on)                                             |
+| `unstyled`         | `boolean`                              | `false`      | Skip all default styling (no classes, no data attributes)                                                                    |
+| `class`            | `string`                               | -            | Additional CSS classes on the `<dl>` (merged via twMerge)                                                                    |
+| `classItem`        | `string`                               | -            | Class for every row `<div>`                                                                                                  |
+| `classLabel`       | `string`                               | -            | Class for every `<dt>`                                                                                                       |
+| `classValue`       | `string`                               | -            | Class for every value `<dd>`                                                                                                 |
+| `classDescription` | `string`                               | -            | Class for every description `<dd>`                                                                                           |
+| `el`               | `HTMLDListElement`                     | -            | Element reference (bindable)                                                                                                 |
 
 Any other attribute (`aria-label`, `data-*`, `style`, `lang`, …) is passed to the `<dl>`.
 

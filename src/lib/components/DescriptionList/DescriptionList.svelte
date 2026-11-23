@@ -102,7 +102,9 @@
 		wrap?: DescriptionListWrap;
 		/**
 		 * Text alignment of the value column. `"end"` is the totals shape — pair it with
-		 * `--stuic-description-list-label-width: 1fr`.
+		 * `--stuic-description-list-label-width: 1fr`. Applies only while a row is in
+		 * columns: a stacked value (`layout="stacked"`, or `"auto"` below `columnsFrom`)
+		 * starts under its label. `classValue="text-end"` forces it there too.
 		 */
 		valueAlign?: DescriptionListValueAlign;
 		/**

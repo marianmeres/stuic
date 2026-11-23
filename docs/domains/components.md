@@ -1095,16 +1095,16 @@ The term-and-value list — the read-only block on every detail page, drawer and
 
 ### Key Props
 
-| Prop          | Type                                   | Default      | Description                                                                         |
-| ------------- | -------------------------------------- | ------------ | ----------------------------------------------------------------------------------- |
-| `items`       | `DescriptionListItem[]`                | —            | The rows, in order (label/value/description are THC)                                |
-| `children`    | `Snippet`                              | —            | Rendered inside the `<dl>` _instead of_ `items`                                     |
-| `layout`      | `"auto" \| "stacked" \| "columns"`     | `"auto"`     | Label over value, beside it, or the former until the list is `columnsFrom` wide     |
-| `columnsFrom` | `"xs" \| "sm" \| "md" \| "lg" \| "xl"` | `"sm"`       | The **list's own** width at which `"auto"` flips. Dropped unless `layout="auto"`    |
-| `divide`      | `"none" \| "inside" \| "outside"`      | `"inside"`   | n−1 rules (list in a box), n+1 (list loose on a page), or none                      |
-| `wrap`        | `"anywhere" \| "truncate" \| "normal"` | `"anywhere"` | Long-value behavior; per-row override via `item.wrap`                               |
-| `valueAlign`  | `"start" \| "end"`                     | `"start"`    | `"end"` is the totals shape (pair with `--stuic-description-list-label-width: 1fr`) |
-| `emptyValue`  | `THC`                                  | `"—"`        | Used when `value` is `undefined`/`null`/`""` — `0` is a value, not empty            |
+| Prop          | Type                                   | Default      | Description                                                                                                                                 |
+| ------------- | -------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `items`       | `DescriptionListItem[]`                | —            | The rows, in order (label/value/description are THC)                                                                                        |
+| `children`    | `Snippet`                              | —            | Rendered inside the `<dl>` _instead of_ `items`                                                                                             |
+| `layout`      | `"auto" \| "stacked" \| "columns"`     | `"auto"`     | Label over value, beside it, or the former until the list is `columnsFrom` wide                                                             |
+| `columnsFrom` | `"xs" \| "sm" \| "md" \| "lg" \| "xl"` | `"sm"`       | The **list's own** width at which `"auto"` flips. Dropped unless `layout="auto"`                                                            |
+| `divide`      | `"none" \| "inside" \| "outside"`      | `"inside"`   | n−1 rules (list in a box), n+1 (list loose on a page), or none                                                                              |
+| `wrap`        | `"anywhere" \| "truncate" \| "normal"` | `"anywhere"` | Long-value behavior; per-row override via `item.wrap`                                                                                       |
+| `valueAlign`  | `"start" \| "end"`                     | `"start"`    | `"end"` is the totals shape (pair with `--stuic-description-list-label-width: 1fr`). Columns state only; a stacked value stays at the start |
+| `emptyValue`  | `THC`                                  | `"—"`        | Used when `value` is `undefined`/`null`/`""` — `0` is a value, not empty                                                                    |
 
 Snippets (all receive `{ item, index }`): `renderLabel`, `renderValue`, `renderItem` (the row `<div>` stays — it is what the grid is on). Class slots: `class`, `classItem`, `classLabel`, `classValue`, `classDescription`, each also available per item. Empty `items` with no `children` renders **nothing**, not an empty `<dl>`.
 
