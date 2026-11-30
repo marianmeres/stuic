@@ -72,10 +72,40 @@ theme.value = "dark";
 | Util                         | Purpose                                                          |
 | ---------------------------- | ---------------------------------------------------------------- |
 | `qsa`                        | querySelectorAll wrapper                                         |
-| `bodyScrollLocker`           | Lock/unlock body scroll                                          |
+| `BodyScroll`                 | Lock/unlock page scroll (ref-counted; see below)                 |
 | `getId`                      | Generate unique IDs                                              |
 | `copyToClipboard`            | Write text to the clipboard (async API + `execCommand` fallback) |
 | `isCopyToClipboardSupported` | Whether any clipboard write path exists (false during SSR)       |
+
+### Page scroll lock (`BodyScroll`)
+
+`BodyScroll.lock()` / `unlock()` (`src/lib/utils/body-scroll-locker.ts`) is what every
+scroll-locking overlay calls: ModalDialog (so Modal, the alert/confirm/prompt stack,
+CommandMenu, AssetsPreview, the field pickers), Backdrop (so Drawer), DropdownMenu's centered
+modal, the popover fallback, spotlight, and dimBehind with `scrollLock: true`.
+
+- **How:** `overflow: hidden` on `<html>` only, ref-counted (the last unlock releases), state
+  in `document.body.dataset` (`scrollLockCount`, `originalScrollX/Y`, `scrollLockOverflow`).
+  The inline overflow `<html>` had is put back per longhand. Not on `<body>` too: with both
+  set, the body becomes a scroll container and a sticky header sticks to it, i.e. leaves the
+  screen while an overlay is open.
+- **The scroll position is put back on the last unlock.** `overflow: hidden` stops the
+  user, not script: iOS scrolls the page to reveal a focused field in an overlay, and that
+  is undone on close. So something that scrolls the page on purpose has to lock afterwards:
+  spotlight locks once its `scrollIntoView` has settled.
+- **Why not `position: fixed` on the body** (the classic iOS technique, and what this did
+  before): in WebKit 27.2 a body that has once been fixed breaks CSS Anchor Positioning for
+  the rest of the page's life (see actions.md, "Anchored overlays").
+- **Measured** in iOS simulators with real touches (backdrop swipes, a scrollable panel, a
+  text field): holds the page on iOS 26.5, 27.0 and 27.2, sticky header included. On 26.1
+  swipes on an overlay's backdrop can still scroll the page behind it (with every
+  `overflow` variant tried: html, html+body, html + body `clip`), which the unlock puts
+  back. With the keyboard up, iOS scrolls the page ~330–400px to reveal the field, with the
+  old lock too.
+- **Document only:** an app whose `<body>` or own element is the scroll container (a framed
+  layout) has to lock that element itself (RATIO_LOCKED_FRAME.md, G4b).
+- **Demo:** `/scroll-lock` opens every locking overlay on one long page, with a live readout
+  of the lock and a CSS-only anchored "canary".
 
 ---
 
@@ -313,3 +343,4 @@ Both register `$effect`s, so call them during component initialization.
 | src/lib/utils/storage-abstraction.ts     | Non-reactive storage (localStorage, etc.)    |
 | src/lib/utils/validate-fields.ts         | Form-level validation aggregators            |
 | src/lib/utils/design-tokens.ts           | Re-exports from `@marianmeres/design-tokens` |
+| src/lib/utils/manual-anchor-placement.ts | Internal: places misplaced anchored overlays |

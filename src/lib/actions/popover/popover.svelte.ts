@@ -2,6 +2,12 @@ import { mount, unmount } from "svelte";
 import { twMerge } from "../../utils/tw-merge.js";
 import { addAnchorName, removeAnchorName } from "../../utils/anchor-name.js";
 import { clampIntoViewport } from "../../utils/anchor-position.js";
+import {
+	followAnchor,
+	isAnchoredBoxPlaced,
+	isPlacedManually,
+	placeManually,
+} from "../../utils/manual-anchor-placement.js";
 import { fixedContainingBlockRect } from "../../utils/containing-block.js";
 import { resolveContainerOption } from "../../utils/overlay-container.js";
 import { iconX } from "../../icons/index.js";
@@ -129,6 +135,19 @@ const POSITION_MAP: Record<string, string> = {
 	left: "left",
 	right: "right",
 };
+
+/** What a hand-placed popover tries after its position: the same list, in the same
+ *  order, as `position-try-fallbacks` in index.css. (Its `position-try-order:
+ *  most-width` is not emulated: by hand, the list order decides.) */
+const POPOVER_FALLBACKS = [
+	"top-span-right",
+	"top-span-left",
+	"flip-block",
+	"bottom-span-right",
+	"bottom-span-left",
+	"left",
+	"right",
+] as const;
 
 const _classPopover = `
 	bg-(--stuic-popover-bg) text-(--stuic-popover-text)
@@ -329,6 +348,7 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 	let do_debug = false;
 	let prevOpen: boolean | undefined = undefined;
 	let switchingToFallback = false; // flag to prevent recursion during fallback switch
+	let unfollow: (() => void) | null = null;
 
 	// Unique identifiers
 	const rnd = Math.random().toString(36).slice(2);
@@ -396,6 +416,43 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 		});
 		if (isVisible) hide();
 		else show();
+	}
+
+	function stopFollowing() {
+		unfollow?.();
+		unfollow = null;
+	}
+
+	/**
+	 * Check where the engine put the anchored popover. When it is away from its
+	 * anchor or out of the containing block although it fits next to the anchor, it
+	 * is placed by hand instead (see utils/manual-anchor-placement: WebKit does that
+	 * to every popover on a layered anchor, e.g. in a sticky header, once a modal has
+	 * locked the page). A popover that fits nowhere next to its anchor is left to the
+	 * clamp and the centered-modal switch below.
+	 */
+	function placeAnchored() {
+		if (!popoverEl || isPlacedManually(popoverEl)) return;
+		if (isAnchoredBoxPlaced(popoverEl, anchorEl)) return;
+		const placed = placeManually(popoverEl, anchorEl, {
+			position: currentOptions.position || "bottom",
+			fallbacks: POPOVER_FALLBACKS,
+		});
+		if (placed) {
+			debug("misplaced by the engine, placed by hand", placed);
+			unfollow = followAnchor(popoverEl, follow);
+		}
+	}
+
+	/** Keep a hand-placed popover next to its anchor (scroll, resize, new position). */
+	function follow() {
+		if (!popoverEl || !isVisible) return;
+		placeManually(popoverEl, anchorEl, {
+			position: currentOptions.position || "bottom",
+			fallbacks: POPOVER_FALLBACKS,
+			force: true,
+		});
+		clampIntoViewport(popoverEl);
 	}
 
 	// Render content into popover element
@@ -562,6 +619,8 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 
 		// Transition in
 		popoverEl.classList.add("pop-block");
+		// laid out now: check the engine's placement before anything is painted
+		if (useAnchorPositioning) placeAnchored();
 		requestAnimationFrame(() => {
 			popoverEl?.classList.add("pop-visible");
 			backdropEl?.classList.add("pop-visible");
@@ -571,6 +630,10 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 				// Use another RAF to let browser finalize positioning
 				requestAnimationFrame(() => {
 					if (!popoverEl) return;
+
+					// A second look at the engine's placement (content can still
+					// have changed size since the first one).
+					placeAnchored();
 
 					// Clamp into the viewport first. The discrete @position-try
 					// fallbacks can leave a residual overflow (and don't cover
@@ -590,6 +653,7 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 						switchingToFallback = true;
 
 						// Quick cleanup (skip transition)
+						stopFollowing();
 						if (mountedComponent) {
 							unmount(mountedComponent);
 							mountedComponent = null;
@@ -652,6 +716,7 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 		// Remove event listeners
 		document.removeEventListener("keydown", onEscape);
 		document.removeEventListener("click", onClickOutside);
+		stopFollowing();
 
 		// Unlock body scroll if we were in fallback mode (wrapperEl only exists in fallback)
 		if (wrapperEl) {
@@ -743,6 +808,8 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 					"position-area",
 					POSITION_MAP[currentOptions.position || "bottom"] || "bottom"
 				);
+				// a hand-placed popover is not anchored: place it again
+				if (isPlacedManually(popoverEl)) follow();
 			}
 			// Re-render content
 			renderContent();
@@ -802,6 +869,7 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 			if (wrapperEl) {
 				BodyScroll.unlock();
 			}
+			stopFollowing();
 			popoverEl?.remove();
 			backdropEl?.remove();
 			wrapperEl?.remove();

@@ -75,6 +75,7 @@
 		'progress',
 		'range-slider',
 		'rating',
+		'scroll-lock',
 		'register-form',
 		'resizable-width',
 		'separator', 

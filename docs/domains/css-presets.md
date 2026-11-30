@@ -202,7 +202,7 @@ browser measurements are labelled as such.
 >
 > **Concrete stuic consequence:** open a `Drawer` on a route scrolled to 600 and the backdrop and
 > the drawer render at `y = -600`. The user taps, and nothing appears. `BodyScroll.lock()` does
-> **not** rescue this: `src/lib/utils/body-scroll-locker.ts` only pins `document.body`, which in
+> **not** rescue this: `src/lib/utils/body-scroll-locker.ts` only locks the document, which in
 > this layout has nothing to scroll (`window.scrollY === 0`), so the wheel keeps scrolling the
 > frame and the invisible drawer travels on to `y = -900`.
 >
@@ -297,7 +297,7 @@ out.
 | `src/lib/css-wiring.test.ts`            | Asserts every stylesheet under `src/lib` is reachable from `index.css` — the failure nothing else can see |
 | `src/lib/utils/containing-block.ts`     | `isFixedContainingBlock()` / `fixedContainingBlockRect()` — the G2 rule set                               |
 | `src/lib/utils/overlay-container.ts`    | The `container` option shared by `popover` / `spotlight` / `dimBehind` (**G19**)                          |
-| `src/lib/utils/body-scroll-locker.ts`   | `BodyScroll.lock()` — locks `document.body` only (**G4b**)                                                |
+| `src/lib/utils/body-scroll-locker.ts`   | `BodyScroll.lock()` — locks the document (`<html>`) only (**G4b**)                                        |
 | `src/lib/components/Backdrop/index.css` | `position: fixed; inset: 0; height: 100dvh` (**G18**)                                                     |
 
 Related: [theming.md](./theming.md) for the token system, [components.md](./components.md) for the

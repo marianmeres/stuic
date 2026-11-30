@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { spotlight } from "./spotlight.svelte.js";
 
-	let { open = false, useContainer = false }: { open?: boolean; useContainer?: boolean } =
-		$props();
+	let {
+		open = false,
+		useContainer = false,
+		scrollIntoView = false,
+	}: { open?: boolean; useContainer?: boolean; scrollIntoView?: boolean } = $props();
 
 	let shell = $state<HTMLDivElement>();
 </script>
@@ -23,7 +26,7 @@ be asserted container-locally. -->
 			open,
 			padding: 4,
 			borderRadius: 0,
-			scrollIntoView: false,
+			scrollIntoView,
 			autoTrack: false,
 			container: useContainer ? () => shell ?? null : undefined,
 		})}

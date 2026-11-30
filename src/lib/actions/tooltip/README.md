@@ -113,6 +113,7 @@ if (isTooltipSupported()) {
 ## Notes
 
 - Requires CSS Anchor Positioning support (no fallback)
+- Checks where the browser put it: a tooltip the browser misplaced (Safari 27.2 does, on a scrolled page, once something has fixed the page's body, as many scroll locks do) is placed next to its anchor by hand, and the tooltip element carries `data-placement="manual"`
 - Shows on hover or focus with 200ms delay
 - Tooltip persists when hovering over it
 - ARIA attributes are automatically managed (`aria-describedby`)

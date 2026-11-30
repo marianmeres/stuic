@@ -242,6 +242,35 @@ same exposure, and `if (!el.isConnected) return` does not cover it. Declarative 
 <button use:tooltip={{ content: "Save changes", position: "top" }}> Save </button>
 ```
 
+### Anchored overlays: the engine's placement is checked
+
+`tooltip`, `popover` and the `spotlight` annotation (and `DropdownMenu`) are placed with
+CSS Anchor Positioning and then checked: the box has to sit inside its containing block and
+next to its anchor. When it does not, but it fits next to the anchor, it is placed by hand
+from the anchor's rect: explicit insets, no `position-anchor`, `position-try-fallbacks: none`,
+`data-placement="manual"` on the box. It tries the same positions, in the same order, as its
+own CSS `position-try-fallbacks`, and follows the anchor on scroll and resize. Every show
+decides afresh. The code is shared: `src/lib/utils/manual-anchor-placement.ts` (internal,
+not exported).
+
+The reason is a WebKit bug, seen in WebKit 27.2 (Safari on iOS and macOS; the iOS 26.1, 26.5
+and 27.0 simulators do not show it). Once `<body>` or `<html>` has been
+`position: fixed`, a fixed anchored box is laid out lower than its anchor by `scrollY` for
+the rest of the page's life, whenever the anchor has a layer or sits in one (sticky header;
+positioned, `overflow: hidden` or translucent ancestor). Many scroll locks fix the body, and
+stuic's own `BodyScroll` did until it switched to `overflow: hidden` (see utils.md), so one
+modal on the page was enough. Nothing shows at the top of the page or on a fresh page; to see
+it, fix and release the body once, scroll, then open the overlay. The demo page
+`/scroll-lock` has a button that does exactly that. Chromium has its own case: it picks the position-try
+option while a sliding-in box is still small (DropdownMenu).
+
+Testing it: Chromium anchors correctly, so a test stands in for the engine with a rule that
+moves the box only while it is anchored. Key that rule on `:not([data-placement])`, not on
+`[style*="position-anchor"]`: Chromium syncs a CSSOM-edited `style` attribute lazily, so the
+selector keeps matching right after the switch. Also load the action's `index.css`.
+Without its `transition-property: opacity`, the inline `transition-duration` animates the
+stand-in instead of dropping it.
+
 ### Onboarding Tour
 
 ```svelte

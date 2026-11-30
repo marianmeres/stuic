@@ -1,22 +1,35 @@
 import { isBrowser } from "./is-browser.js";
 
-interface BodyStyles {
-	position: string | null;
-	top: string | null;
-	width: string | null;
-	overflow: string | null;
-	left: string | null;
-	right: string | null;
-}
-
-// const clog = createClog("BodyScroll").debug;
 const document = globalThis.document ?? {};
 
 /**
- * A utility class for locking and unlocking body scroll position.
+ * Locks and unlocks page scroll, for modals, drawers and other overlays that keep the
+ * page behind them still. Nested calls are reference-counted: the page unlocks when
+ * the last lock is released.
  *
- * Useful for modals, drawers, and other overlay components that need to prevent
- * background scrolling. Uses a reference counter to support nested lock/unlock calls.
+ * How: `overflow: hidden` on `<html>`, which stops wheel, keyboard and touch
+ * scrolling (touch on iOS since 16). Not on `<body>` as well: with both set, the body
+ * becomes a scroll container of its own, and `position: sticky` elements stick to it
+ * instead of the viewport, i.e. a sticky header leaves the screen while an overlay is
+ * open. The page keeps its scroll position while locked, and that position is put
+ * back on the last unlock: iOS scrolls the page to reveal a focused field in an
+ * overlay even while it is locked.
+ *
+ * Why not `position: fixed` on the body, the classic iOS technique and what this did
+ * in earlier versions: in WebKit 27.2 (Safari, iOS and macOS) a body that has once
+ * been `position: fixed` breaks CSS Anchor Positioning for the rest of the page's
+ * life. Every fixed anchored box is then laid out lower than its anchor by the scroll
+ * offset: stuic's menus, tooltips and popovers, and anything anchored by the app
+ * itself. Measured in iOS simulators with real touches (overlay with a backdrop, a
+ * scrollable panel and a text field): this lock holds the page on iOS 26.5, 27.0 and
+ * 27.2; on 26.1 swipes on an overlay's backdrop can still scroll the page behind it
+ * (with any `overflow` lock tried), which the unlock puts back.
+ *
+ * The lock is on the document only. An app whose `<body>` or own element is the
+ * scroll container (a framed layout) has to lock that element itself.
+ *
+ * State lives in `document.body.dataset` (`scrollLockCount`, `originalScrollX/Y`,
+ * `scrollLockOverflow`), so separate copies of the library on one page share it.
  *
  * @example
  * ```ts
@@ -39,30 +52,25 @@ export class BodyScroll {
 
 		const data = document.body.dataset;
 
-		// Only save the scroll position if it hasn't been saved already
-		if (data.originalScrollY === undefined) {
-			const scrollY = window.scrollY || window.pageYOffset;
-
-			// Save body styles as serialized json
-			data.originalScrollStyleBackup = BodyScroll.#get_body_style();
-
-			// Save the original scroll position in dataset
-			data.originalScrollY = `${scrollY}`;
-			data.scrollLockCount = "1";
-
-			// Apply the fixed positioning
-			document.body.style.position = "fixed";
-			document.body.style.top = `-${scrollY}px`;
-			document.body.style.width = "100%";
-			document.body.style.overflow = "hidden";
-			//
-			document.body.style.left = "0";
-			document.body.style.right = "0";
-		} else {
-			// Another component already locked the scroll, just increment the counter
-			const currentCount = parseInt(data.scrollLockCount!, 10);
-			data.scrollLockCount = `${currentCount + 1}`;
+		// Another component already locked the page: just count this one
+		if (data.scrollLockCount !== undefined) {
+			const count = parseInt(data.scrollLockCount, 10) || 0;
+			data.scrollLockCount = `${count + 1}`;
+			return;
 		}
+
+		const html = document.documentElement;
+		data.originalScrollX = `${window.scrollX}`;
+		data.originalScrollY = `${window.scrollY}`;
+		// the inline values the lock overrides, put back on unlock (per longhand: a
+		// page that set only `overflow-y` reads back an empty `overflow`)
+		data.scrollLockOverflow = JSON.stringify([
+			html.style.overflowX,
+			html.style.overflowY,
+		]);
+		data.scrollLockCount = "1";
+
+		html.style.overflow = "hidden";
 	}
 
 	static unlock() {
@@ -71,62 +79,42 @@ export class BodyScroll {
 		const data = document.body.dataset;
 
 		// Only proceed if scroll is currently locked
-		if (data.scrollLockCount !== undefined) {
-			const count = parseInt(data.scrollLockCount, 10);
+		if (data.scrollLockCount === undefined) return;
 
-			if (count > 1) {
-				// Other components still need the lock, just decrement the counter
-				data.scrollLockCount = `${count - 1}`;
-			} else {
-				// This is the last component, restore everything
-				const originalScrollY = parseInt(data.originalScrollY!, 10);
-				BodyScroll.#restore_body_styles(data.originalScrollStyleBackup!);
-
-				// Remove our data attributes
-				delete data.originalScrollY;
-				delete data.originalScrollStyleBackup;
-				delete data.scrollLockCount;
-
-				// Restore the scroll position
-				window.scrollTo(0, originalScrollY);
-			}
+		const count = parseInt(data.scrollLockCount, 10) || 0;
+		if (count > 1) {
+			// Other components still need the lock
+			data.scrollLockCount = `${count - 1}`;
+			return;
 		}
-	}
 
-	static #get_body_style() {
-		// we want only explicitly defined, not computed
-		const style = document.body.style;
-		return JSON.stringify({
-			position: style.position || null,
-			top: style.position || null,
-			width: style.width || null,
-			overflow: style.overflow || null,
-			left: style.left || null,
-			right: style.left || null,
-		});
-	}
-
-	static #restore_body_styles(originalJsonString: string) {
-		let original: BodyStyles = {
-			position: null,
-			top: null,
-			width: null,
-			overflow: null,
-			left: null,
-			right: null,
-		};
+		// The last one: restore everything
+		const html = document.documentElement;
+		let saved: string[] = [];
 		try {
-			original = JSON.parse(originalJsonString);
+			saved = JSON.parse(data.scrollLockOverflow || "[]");
 		} catch {
-			// ignore parse errors, use defaults
+			// ignore parse errors, clear the override
 		}
+		const [overflowX, overflowY] = Array.isArray(saved) ? saved : [];
+		html.style.removeProperty("overflow");
+		if (overflowX) html.style.overflowX = overflowX;
+		if (overflowY) html.style.overflowY = overflowY;
 
-		(["position", "top", "width", "overflow"] as (keyof BodyStyles)[]).forEach((k) => {
-			if (original[k] !== null) {
-				document.body.style[k] = original[k];
-			} else {
-				document.body.style.removeProperty(k);
-			}
-		});
+		const x = parseFloat(data.originalScrollX ?? "") || 0;
+		const y = parseFloat(data.originalScrollY ?? "") || 0;
+
+		delete data.scrollLockCount;
+		delete data.originalScrollX;
+		delete data.originalScrollY;
+		delete data.scrollLockOverflow;
+
+		// Put back what moved while locked (iOS reveals a focused field), at once even
+		// under a page-wide `scroll-behavior: smooth`. (Not `behavior: "instant"`: a
+		// browser that does not know that value throws.)
+		const behavior = html.style.scrollBehavior;
+		html.style.scrollBehavior = "auto";
+		window.scrollTo(x, y);
+		html.style.scrollBehavior = behavior;
 	}
 }

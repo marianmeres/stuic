@@ -169,7 +169,8 @@
 		closeOnClickOutside?: boolean;
 		/** Close on Escape key */
 		closeOnEscape?: boolean;
-		/** Force fallback positioning mode (for testing) */
+		/** Always show the menu as the centered modal, even where it would fit next to
+		 *  its trigger (for testing) */
 		forceFallback?: boolean;
 		/** Enable search/filter functionality (true for defaults, or config object) */
 		search?: boolean | DropdownMenuSearchConfig;
@@ -197,13 +198,13 @@
 		classExpandable?: string;
 		/** Classes for expandable section content */
 		classExpandableContent?: string;
-		/** Classes for backdrop (fallback mode only) */
+		/** Classes for backdrop (centered modal only) */
 		classBackdrop?: string;
 		/** Classes for search input container */
 		classSearchContainer?: string;
 		/** Classes for search input */
 		classSearchInput?: string;
-		/** Show backdrop in fallback mode (default: true) */
+		/** Show backdrop behind the centered modal (default: true) */
 		showBackdrop?: boolean;
 		/** Custom trigger snippet - receives isOpen state, toggle function, and ARIA props for full control */
 		trigger?: Snippet<
@@ -241,7 +242,7 @@
 		el?: HTMLDivElement;
 		/** Opt out of stuic base classes for full styling control */
 		unstyled?: boolean;
-		/** Optional, used only when css positioning not supported (iPhone)*/
+		/** Do not lock body scroll while the menu shows as the centered modal */
 		noScrollLock?: boolean;
 	}
 
@@ -271,6 +272,21 @@
 			CSS.supports("position-try-fallbacks", "top")
 		);
 	}
+
+	/** What the manual placement tries after `position`: the same list, in the same
+	 *  order, as `position-try-fallbacks` in index.css. */
+	const DROPDOWN_FALLBACKS = [
+		"flip-inline",
+		"bottom-span-right",
+		"bottom-span-left",
+		"bottom",
+		"flip-block",
+		"top-span-right",
+		"top-span-left",
+		"top",
+		"left",
+		"right",
+	] as const;
 
 	export const DROPDOWN_MENU_BASE_CLASSES = `stuic-dropdown-menu`;
 
@@ -302,12 +318,17 @@
 	import Thc from "../Thc/Thc.svelte";
 	import ListItemButton from "../ListItemButton/ListItemButton.svelte";
 	import { BodyScroll } from "../../utils/body-scroll-locker.js";
-	import { fixedContainingBlockRect } from "../../utils/containing-block.js";
 	import { waitForTwoRepaints } from "../../utils/paint.js";
 	import {
 		extractSearchableItems,
 		filterItemsByMatchedIds,
 	} from "./_internal/dropdown-menu-search.js";
+	import {
+		computeAnchoredPlacement,
+		isAnchoredBoxPlaced,
+		localRects,
+		type AnchoredPlacement,
+	} from "../../utils/manual-anchor-placement.js";
 
 	let {
 		items,
@@ -359,13 +380,22 @@
 	let activeItemEl: HTMLButtonElement | undefined = $state();
 	const reducedMotion = prefersReducedMotion();
 
-	// Runtime overflow detection state
-	let runtimeFallback = $state(false);
-	let switchingToFallback = false; // Non-reactive flag to prevent recursion
+	// How the open dropdown is placed:
+	//  - anchored (the default): CSS Anchor Positioning, where the browser has it.
+	//  - manual: the engine put the anchored dropdown outside its containing block
+	//    although it fits next to the trigger, so it is placed from the trigger's rect
+	//    instead (explicit insets, see the runtime placement check below).
+	//  - modal: it does not fit next to the trigger at all, anchoring is unsupported,
+	//    or `forceFallback`: centered, with a backdrop and a close button.
+	// `runtimeMode` is what the runtime check decided for the current open session.
+	let runtimeMode = $state<"manual" | "modal" | null>(null);
+	let manualPlacement = $state.raw<AnchoredPlacement | null>(null);
+	let switchingMode = false; // Non-reactive flag to prevent recursion
 
-	const isSupported = $derived(
-		!forceFallback && !runtimeFallback && isAnchorPositioningSupported()
+	const isModal = $derived(
+		forceFallback || runtimeMode === "modal" || !isAnchorPositioningSupported()
 	);
+	const isManual = $derived(!isModal && runtimeMode === "manual" && !!manualPlacement);
 
 	// Track expanded sections (independent toggle - multiple can be open)
 	let expandedSections = $state<Set<string | number>>(new Set());
@@ -551,55 +581,151 @@
 		}
 	});
 
-	// Reset runtime fallback when menu closes
+	// Reset the runtime placement when the menu closes
 	$effect(() => {
 		if (!isOpen) {
-			// Unlock body scroll if we were in runtime fallback mode
-			// (must do this before resetting runtimeFallback, otherwise isSupported
-			// becomes true and the main body scroll effect skips the unlock)
-			if (runtimeFallback && !noScrollLock) {
+			// Unlock body scroll if the runtime check had switched to the modal
+			// (must do this before resetting runtimeMode, otherwise isModal
+			// becomes false and the main body scroll effect skips the unlock)
+			if (runtimeMode === "modal" && !noScrollLock) {
 				BodyScroll.unlock();
 			}
-			runtimeFallback = false;
+			runtimeMode = null;
+			manualPlacement = null;
 		}
 	});
 
-	// Runtime viewport overflow detection.
-	// Known issue: Safari (as of 18.x) does not honor CSS position-try-fallbacks
-	// for anchor-positioned elements, so this JS check + centered modal fallback
-	// is the actual mechanism that handles overflow on Safari/iOS.
-	// On Chrome/Android, CSS position-try-fallbacks (defined in index.css) handles
-	// overflow natively and this check rarely fires.
+	// Use fixed height when search is enabled AND position is a "top" variant
+	// to prevent jarring resize during filtering (dropdown grows upward)
+	const hasFixedHeight = $derived(!!searchConfig && position.startsWith("top"));
+
+	/** Border-box size the dropdown settles at, readable while it is still sliding in.
+	 *  The slide intro scales `height` and the vertical padding/border/margin up from
+	 *  zero for ~100ms, so `offsetHeight` is a fraction of the final value then.
+	 *  `scrollHeight` is not clipped by it, and nothing horizontal is animated, so the
+	 *  horizontal padding/border/margin stand in for the vertical ones. */
+	function measureDropdown(node: HTMLElement) {
+		const cs = getComputedStyle(node);
+		const px = (v: string) => parseFloat(v) || 0;
+		const padNow = px(cs.paddingTop) + px(cs.paddingBottom);
+		const pad = Math.max(padNow, px(cs.paddingLeft) + px(cs.paddingRight));
+		const border = Math.max(
+			px(cs.borderTopWidth) + px(cs.borderBottomWidth),
+			px(cs.borderLeftWidth) + px(cs.borderRightWidth)
+		);
+		let height = Math.max(node.offsetHeight, node.scrollHeight - padNow + pad + border);
+		// a percentage or `none` max-height says nothing in px
+		if (/^[\d.]+px$/.test(cs.maxHeight)) {
+			let max = parseFloat(cs.maxHeight);
+			if (cs.boxSizing !== "border-box") max += pad + border;
+			height = hasFixedHeight ? max : Math.min(height, max);
+		}
+		return { width: node.offsetWidth, height, margin: px(cs.marginLeft) };
+	}
+
+	/** Where the dropdown goes when placed by hand: next to the trigger, inside the
+	 *  containing block. `null` when it fits nowhere there (unless `force`). */
+	function placeManually(force = false): AnchoredPlacement | null {
+		if (!dropdownEl || !el) return null;
+		const { anchor, cb } = localRects(dropdownEl, el);
+		const { width, height, margin } = measureDropdown(dropdownEl);
+		return computeAnchoredPlacement({
+			anchor,
+			cb,
+			width,
+			height,
+			marginX: margin,
+			marginY: margin,
+			position,
+			fallbacks: DROPDOWN_FALLBACKS,
+			force,
+		});
+	}
+
+	function updateManualPlacement() {
+		const next = placeManually(true);
+		if (next && JSON.stringify(next) !== JSON.stringify(manualPlacement)) {
+			manualPlacement = next;
+		}
+	}
+
+	// Runtime placement check.
+	// CSS Anchor Positioning is trusted only as far as its result: the dropdown has
+	// to be inside its containing block and attached to its trigger. When it is not,
+	// one of two things happened, and where the engine put the dropdown cannot tell
+	// them apart:
+	//  - The menu does not fit next to its trigger: `position-try-fallbacks`
+	//    (index.css) ran out of options. That is what the centered modal is for.
+	//  - The engine misplaced a menu that does fit. utils/manual-anchor-placement.ts
+	//    has the two known cases. The WebKit one always hits this menu (its wrapper
+	//    is `position: relative`, i.e. a layer) once anything on the page has fixed
+	//    the body: a scroll lock of another library or of the app (BodyScroll no
+	//    longer does that). The Chromium one hits a menu whose trigger sits at the
+	//    bottom edge, because of the slide intro.
+	// So the geometry decides: placed from the trigger's own rect, does the menu
+	// fit? Then it is placed that way, with explicit insets and no anchoring, which
+	// leaves the engine nothing to get wrong. Only when it fits nowhere next to the
+	// trigger does the modal take over. (It used to take over in both cases.)
+	//
+	// It runs three times per open session: right away, before the first paint, so
+	// a misplaced menu never shows where the engine put it; two frames in, for an
+	// engine that places the box late; and when the slide intro ends. The first
+	// two judge the size the menu is growing into, which is an estimate (see
+	// measureDropdown); the last one has the settled size.
+	function checkPlacement() {
+		if (!isOpen || !dropdownEl || !el || forceFallback || runtimeMode) return;
+		if (!isAnchorPositioningSupported() || switchingMode) return;
+
+		// Against the dropdown's containing block, not the viewport (an ancestor
+		// with e.g. `transform` or `contain: layout|paint` is what the fixed
+		// dropdown actually resolves against), and with the height it is growing
+		// into, not the slice of it the slide intro has revealed so far. The gap to
+		// the trigger is read from a horizontal margin: the slide animates the
+		// vertical ones.
+		const { height, margin } = measureDropdown(dropdownEl);
+		if (
+			isAnchoredBoxPlaced(dropdownEl, el, { height, marginX: margin, marginY: margin })
+		) {
+			return;
+		}
+
+		const placement = placeManually();
+		switchingMode = true;
+		manualPlacement = placement;
+		runtimeMode = placement ? "manual" : "modal";
+		requestAnimationFrame(() => {
+			switchingMode = false;
+		});
+	}
+
 	$effect(() => {
-		if (!isOpen || !dropdownEl || forceFallback || runtimeFallback) return;
+		if (!isOpen || !dropdownEl || forceFallback || runtimeMode) return;
 		if (!isAnchorPositioningSupported()) return;
-		if (switchingToFallback) return;
+		if (switchingMode) return;
+		// reads layout, which is settled here: effects run after the DOM update
+		untrack(checkPlacement);
+		waitForTwoRepaints().then(checkPlacement);
+	});
 
-		const checkOverflow = async () => {
-			await waitForTwoRepaints();
-			if (!dropdownEl || !isOpen) return;
-
-			// Measure against the dropdown's containing block, not the viewport —
-			// an ancestor with e.g. `transform` or `contain: layout|paint` is what
-			// the fixed dropdown actually resolves (and gets clipped) against.
-			const rect = dropdownEl.getBoundingClientRect();
-			const cb = fixedContainingBlockRect(dropdownEl);
-
-			if (
-				rect.left < cb.left ||
-				rect.right > cb.right ||
-				rect.top < cb.top ||
-				rect.bottom > cb.bottom
-			) {
-				switchingToFallback = true;
-				runtimeFallback = true;
-				requestAnimationFrame(() => {
-					switchingToFallback = false;
-				});
-			}
+	// A manually placed dropdown follows its trigger by hand: anything that scrolls,
+	// or a resize, can move the trigger.
+	$effect(() => {
+		if (!isOpen || !isManual || !dropdownEl) return;
+		const node = dropdownEl;
+		let frame = 0;
+		const update = (e: Event) => {
+			// the menu scrolling its own content moves nothing
+			if (e.target instanceof Node && node.contains(e.target)) return;
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(updateManualPlacement);
 		};
-
-		checkOverflow();
+		window.addEventListener("scroll", update, { capture: true, passive: true });
+		window.addEventListener("resize", update, { passive: true });
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener("scroll", update, { capture: true });
+			window.removeEventListener("resize", update);
+		};
 	});
 
 	// Scroll active item into view
@@ -634,7 +760,7 @@
 	});
 
 	$effect(() => {
-		if (noScrollLock || isSupported) return;
+		if (noScrollLock || !isModal) return;
 		isOpen ? BodyScroll.lock() : BodyScroll.unlock();
 	});
 
@@ -765,32 +891,17 @@
 		if (!isOpen || !dropdownEl) return;
 		void filteredItems;
 		void expandedSections;
-		void isSupported;
+		void isModal;
+		void isManual;
 		untrack(measureScrollbar);
 	});
 
-	// Position styles for CSS Anchor Positioning
+	// Position styles: centered modal, or next to the trigger (anchored / manual)
 	let dropdownStyle = $derived.by(() => {
 		const useGutter = scrollbarGutter ?? hasScrollbar;
 		const gutterStyle = useGutter ? "scrollbar-gutter: stable;" : "";
-		if (isSupported) {
-			// Use fixed height when search is enabled AND position is a "top" variant
-			// to prevent jarring resize during filtering (dropdown grows upward)
-			const isTopPosition = position.startsWith("top");
-			const heightStyle =
-				searchConfig && isTopPosition
-					? `height: ${maxHeight};`
-					: `max-height: ${maxHeight};`;
-			return `
-				position: fixed;
-				position-anchor: ${anchorName};
-				position-area: ${POSITION_MAP[position] || "bottom"};
-				margin: ${offset};
-				${heightStyle}
-				${gutterStyle}
-			`;
-		} else {
-			// Fallback: centered modal overlay
+		if (isModal) {
+			// Centered modal overlay
 			// Use fixed height when search is enabled to prevent jarring resize during filtering
 			const heightStyle = searchConfig
 				? `height: ${maxHeight};`
@@ -810,6 +921,36 @@
 				z-index: 50;
 			`;
 		}
+		// The fixed height carries a max-height too: it is the one place the px value
+		// of `maxHeight` can be read back while the slide intro animates `height`.
+		const heightStyle = hasFixedHeight
+			? `height: ${maxHeight}; max-height: ${maxHeight};`
+			: `max-height: ${maxHeight};`;
+		if (isManual && manualPlacement) {
+			// Placed by hand: explicit insets, no anchoring (and no position-try
+			// tactics either, they would flip those insets).
+			const p = manualPlacement;
+			const insets = (["top", "right", "bottom", "left"] as const)
+				.filter((side) => p[side] !== undefined)
+				.map((side) => `${side}: ${p[side]}px;`)
+				.join(" ");
+			return `
+				position: fixed;
+				${insets}
+				position-try-fallbacks: none;
+				margin: ${offset};
+				${heightStyle}
+				${gutterStyle}
+			`;
+		}
+		return `
+			position: fixed;
+			position-anchor: ${anchorName};
+			position-area: ${POSITION_MAP[position] || "bottom"};
+			margin: ${offset};
+			${heightStyle}
+			${gutterStyle}
+		`;
 	});
 </script>
 
@@ -888,7 +1029,7 @@
 <div
 	bind:this={el}
 	class={unstyled ? classProp : twMerge(DROPDOWN_MENU_BASE_CLASSES, classProp)}
-	style:anchor-name={isSupported ? anchorName : undefined}
+	style:anchor-name={isModal ? undefined : anchorName}
 >
 	<!-- Trigger -->
 	{#if trigger}
@@ -929,8 +1070,8 @@
 		</button>
 	{/if}
 
-	<!-- Backdrop (fallback mode only) -->
-	{#if isOpen && !isSupported && showBackdrop}
+	<!-- Backdrop (centered modal only) -->
+	{#if isOpen && isModal && showBackdrop}
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<div
 			class={unstyled
@@ -955,19 +1096,25 @@
 			role="menu"
 			aria-labelledby={triggerId}
 			class={unstyled
-				? twMerge(!isSupported && "w-4/5 max-w-sm", classDropdown)
+				? twMerge(isModal && "w-4/5 max-w-sm", classDropdown)
 				: twMerge(
 						DROPDOWN_MENU_DROPDOWN_CLASSES,
-						!isSupported && "w-4/5 max-w-sm",
+						isModal && "w-4/5 max-w-sm",
 						classDropdown
 					)}
 			style={dropdownStyle}
+			data-placement={isModal ? "modal" : isManual ? "manual" : "anchor"}
 			transition:slide={{ duration: transitionDuration }}
 			onintrostart={measureScrollbar}
-			onintroend={measureScrollbar}
+			onintroend={() => {
+				measureScrollbar();
+				// the settled size is exact now, the mid-intro one was an estimate
+				if (isManual) updateManualPlacement();
+				else checkPlacement();
+			}}
 		>
-			<!-- Close button (fallback mode only) -->
-			{#if !isSupported}
+			<!-- Close button (centered modal only) -->
+			{#if isModal}
 				<div class="sticky top-0 right-0 z-10 flex pointer-events-none">
 					<button
 						type="button"

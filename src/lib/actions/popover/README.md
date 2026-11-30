@@ -192,7 +192,7 @@ if (isPopoverSupported()) {
 
 ## Notes
 
-- Uses CSS Anchor Positioning API when available
+- Uses CSS Anchor Positioning API when available, and checks where the browser put it: a popover the browser misplaced (Safari 27.2 does, on a scrolled page, once something has fixed the page's body, as many scroll locks do) is placed next to its anchor by hand, and the popover element carries `data-placement="manual"`
 - Falls back to centered modal overlay when not supported
 - For hover mode, popover persists when cursor moves to the popover itself
 - ARIA attributes are automatically managed (`aria-haspopup`, `aria-expanded`, `aria-controls`)

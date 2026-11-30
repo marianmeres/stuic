@@ -449,8 +449,9 @@ an inner wrapper, which re-aligns it onto the frame's column exactly. It reads t
 same `--stuic-frame-width` contract, with the fallback expression repeated so it works even when
 nothing declares the token (**G12**).
 
-**`BodyScroll` — know what it locks.** `src/lib/utils/body-scroll-locker.ts` pins `document.body`
-(`position: fixed; top: -scrollY`) and ref-counts nested locks. `ModalDialog` calls it on open
+**`BodyScroll` — know what it locks.** `src/lib/utils/body-scroll-locker.ts` sets
+`overflow: hidden` on `<html>`, puts the scroll position back on unlock, and
+ref-counts nested locks. `ModalDialog` calls it on open
 unless `noScrollLock` is set; `Backdrop` takes the same `noScrollLock`, and `Drawer` forwards it as
 `noBackdropScrollLock`. **If your frame is
 the scroll container, this does nothing useful** — the body has no scroll to lock. Either lock the

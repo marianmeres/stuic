@@ -1,6 +1,13 @@
 import { twMerge } from "../../utils/tw-merge.js";
 import { addAnchorName, removeAnchorName } from "../../utils/anchor-name.js";
 import { clampIntoViewport } from "../../utils/anchor-position.js";
+import {
+	followAnchor,
+	isAnchoredBoxPlaced,
+	isPlacedManually,
+	placeManually,
+	restoreAnchoring,
+} from "../../utils/manual-anchor-placement.js";
 
 const TIMEOUT = 200;
 const TRANSITION = 200;
@@ -53,6 +60,18 @@ const POSITION_MAP: Record<string, string> = {
 	left: "left",
 	right: "right",
 };
+
+/** What a hand-placed tooltip tries after its position: the same list, in the same
+ *  order, as `position-try-fallbacks` in index.css. */
+const TOOLTIP_FALLBACKS = [
+	"top-span-right",
+	"top-span-left",
+	"flip-block",
+	"bottom-span-right",
+	"bottom-span-left",
+	"left",
+	"right",
+] as const;
 
 /**
  * Find the appropriate container for the tooltip element.
@@ -206,6 +225,7 @@ export function tooltip(anchorEl: HTMLElement, fn?: TooltipConfig) {
 	let classTooltip: string | null | undefined = null;
 	let enabled: boolean = true;
 	let position: TooltipPosition = "top";
+	let unfollow: (() => void) | null = null;
 
 	//
 	const rnd = Math.random().toString(36).slice(2);
@@ -263,7 +283,48 @@ export function tooltip(anchorEl: HTMLElement, fn?: TooltipConfig) {
 				tooltipEl.classList.add(...twMerge(old, classTooltip).split(/\s/));
 			}
 			tooltipEl.innerHTML = `${content}`;
+			// a hand-placed tooltip on screen has to take the new content/position too
+			if (isPlacedManually(tooltipEl)) follow();
 		}
+	}
+
+	function stop_following() {
+		unfollow?.();
+		unfollow = null;
+	}
+
+	/**
+	 * Where the tooltip goes, decided afresh on every show. Anchored first; when the
+	 * engine put it away from its anchor or out of the viewport although it fits next
+	 * to the anchor, it is placed by hand instead (see utils/manual-anchor-placement:
+	 * WebKit does that to every tooltip on a layered anchor, e.g. in a sticky header,
+	 * once a modal has locked the page). Then the viewport clamp, as before.
+	 */
+	function place() {
+		stop_following();
+		restoreAnchoring(tooltipEl);
+		if (!isAnchoredBoxPlaced(tooltipEl, anchorEl)) {
+			const placed = placeManually(tooltipEl, anchorEl, {
+				position,
+				fallbacks: TOOLTIP_FALLBACKS,
+			});
+			if (placed) unfollow = followAnchor(tooltipEl, follow);
+		}
+		// Backstop: the CSS @position-try fallbacks handle most edge cases,
+		// but can leave a residual overflow (and don't cover the "no fallback
+		// fits" case) — clamp fully on-screen now that it's laid out.
+		clampIntoViewport(tooltipEl);
+	}
+
+	/** Keep a hand-placed tooltip next to its anchor (scroll, resize, new content). */
+	function follow() {
+		if (!tooltipEl?.classList.contains("tt-block")) return;
+		placeManually(tooltipEl, anchorEl, {
+			position,
+			fallbacks: TOOLTIP_FALLBACKS,
+			force: true,
+		});
+		clampIntoViewport(tooltipEl);
 	}
 
 	function clear_show() {
@@ -291,10 +352,8 @@ export function tooltip(anchorEl: HTMLElement, fn?: TooltipConfig) {
 				clear_show();
 				//
 				tooltipEl.classList.add("tt-block");
-				// Backstop: the CSS @position-try fallbacks handle most edge cases,
-				// but can leave a residual overflow (and don't cover the "no fallback
-				// fits" case) — clamp fully on-screen now that it's laid out.
-				clampIntoViewport(tooltipEl);
+				// now laid out: check the engine's placement, clamp
+				place();
 				requestAnimationFrame(() => {
 					tooltipEl.classList.add("tt-visible");
 					on_show?.();
@@ -316,6 +375,7 @@ export function tooltip(anchorEl: HTMLElement, fn?: TooltipConfig) {
 			tooltipEl.classList.remove("tt-visible");
 			setTimeout(() => {
 				tooltipEl.classList.remove("tt-block");
+				stop_following();
 				on_hide?.();
 			}, TRANSITION);
 		}, TIMEOUT);
@@ -369,6 +429,7 @@ export function tooltip(anchorEl: HTMLElement, fn?: TooltipConfig) {
 			tooltipEl?.removeEventListener("mouseleave", schedule_hide);
 			tooltipEl?.remove();
 
+			stop_following();
 			clear_both();
 		};
 	});

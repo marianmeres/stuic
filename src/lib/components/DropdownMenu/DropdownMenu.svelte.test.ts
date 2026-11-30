@@ -518,3 +518,254 @@ test("attrs type: accepts data-*/aria-*/title, refuses the keys the menu owns", 
 	expect(ok["data-testid"]).toBe("x");
 	expect(refused).toHaveLength(11);
 });
+
+// --- Runtime placement ---------------------------------------------------------
+// CSS Anchor Positioning places the menu, and two frames after opening the
+// component checks where it ended up ("Runtime placement check" in the component).
+// Chromium anchors correctly, so an engine that misplaces the anchored box is stood
+// in for by a rule that moves the dropdown ONLY while it is anchored: its inline
+// style names `position-anchor` in that mode and in no other.
+const SIM_MISPLACED = `.sim-misplaced[style*="position-anchor"] { translate: 0 -3000px; }`;
+
+function addStyle(ctx: { onTestFinished: (fn: () => void) => void }, css: string) {
+	const style = document.createElement("style");
+	style.textContent = css;
+	document.head.appendChild(style);
+	ctx.onTestFinished(() => style.remove());
+}
+
+const backdrop = () => document.querySelector(".stuic-dropdown-menu-backdrop");
+
+test("placement: stays anchored when the engine put the menu inside the viewport", async () => {
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		children: text("File"),
+	});
+	await screen.getByRole("button", { name: "File" }).click();
+	const menu = screen.getByRole("menu");
+	await expect.element(menu).toBeInTheDocument();
+	await settle();
+
+	const el = menu.element() as HTMLElement;
+	expect(el.dataset.placement).toBe("anchor");
+	expect(el.getAttribute("style")).toContain("position-anchor");
+	expect(backdrop()).toBeNull();
+});
+
+test("placement: a menu the engine anchored off-screen is placed next to its trigger by hand, not shown as the modal", async (ctx) => {
+	addStyle(ctx, SIM_MISPLACED);
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		classDropdown: "sim-misplaced",
+		children: text("File"),
+	});
+	await screen.getByRole("button", { name: "File" }).click();
+	const menu = screen.getByRole("menu");
+	await expect.element(menu).toHaveAttribute("data-placement", "manual");
+	await settle();
+
+	const el = menu.element() as HTMLElement;
+	const anchor = el.parentElement!.getBoundingClientRect();
+	const rect = el.getBoundingClientRect();
+	// default position "bottom-span-right", offset 0.25rem: right below the trigger
+	// wrapper, left edges aligned, one offset in on both axes
+	expect(rect.top).toBeCloseTo(anchor.bottom + 4, 0);
+	expect(rect.left).toBeCloseTo(anchor.left + 4, 0);
+	expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
+	// explicit insets, anchoring off: nothing left for the engine to get wrong
+	expect(el.getAttribute("style")).not.toContain("position-anchor");
+	// and none of the modal's chrome or its page scroll lock
+	expect(backdrop()).toBeNull();
+	await expect
+		.element(screen.getByRole("button", { name: "Close" }))
+		.not.toBeInTheDocument();
+	expect(document.body.dataset.scrollLockCount).toBeUndefined();
+});
+
+test("placement: a menu the engine anchored inside the viewport but away from its trigger is placed by hand too", async (ctx) => {
+	// 200px lower than its position says: still on screen, so "is it inside?" alone
+	// would let it through
+	addStyle(ctx, `.sim-detached[style*="position-anchor"] { translate: 0 200px; }`);
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		classDropdown: "sim-detached",
+		children: text("File"),
+	});
+	await screen.getByRole("button", { name: "File" }).click();
+	const menu = screen.getByRole("menu");
+	await expect.element(menu).toHaveAttribute("data-placement", "manual");
+	await settle();
+
+	const el = menu.element() as HTMLElement;
+	const anchor = el.parentElement!.getBoundingClientRect();
+	expect(el.getBoundingClientRect().top).toBeCloseTo(anchor.bottom + 4, 0);
+	expect(backdrop()).toBeNull();
+});
+
+test("placement: a consumer's own spacing around the menu does not read as a misplacement", async (ctx) => {
+	// 8px further from the trigger than the offset: within the slack
+	addStyle(ctx, `.sim-spaced { translate: 0 8px; }`);
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		classDropdown: "sim-spaced",
+		children: text("File"),
+	});
+	await screen.getByRole("button", { name: "File" }).click();
+	const menu = screen.getByRole("menu");
+	await expect.element(menu).toBeInTheDocument();
+	await settle();
+	expect((menu.element() as HTMLElement).dataset.placement).toBe("anchor");
+});
+
+test("placement: a menu with no room below its trigger opens above it when the engine does not flip it", async (ctx) => {
+	// No simulation here. The trigger sits at the bottom edge and nothing flips the
+	// menu: component CSS, and with it the position-try list, is not loaded in this
+	// test. (Chromium does not flip it with the list either: it settles on an option
+	// while the slide intro still has the menu at zero height, where anything fits.)
+	ctx.onTestFinished(() => {
+		document.body.style.removeProperty("padding-top");
+	});
+	document.body.style.paddingTop = `${window.innerHeight - 60}px`;
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		children: text("File"),
+	});
+	await screen.getByRole("button", { name: "File" }).click();
+	const menu = screen.getByRole("menu");
+	await expect.element(menu).toHaveAttribute("data-placement", "manual");
+	await settle();
+
+	const el = menu.element() as HTMLElement;
+	const anchor = el.parentElement!.getBoundingClientRect();
+	const rect = el.getBoundingClientRect();
+	expect(rect.bottom).toBeCloseTo(anchor.top - 4, 0);
+	expect(rect.top).toBeGreaterThanOrEqual(0);
+	expect(backdrop()).toBeNull();
+});
+
+test("placement: a menu the engine moves away only after the first look is caught when the slide intro ends", async (ctx) => {
+	// in place for the first 80ms (the check two frames in passes), then off-screen
+	addStyle(
+		ctx,
+		`@keyframes sim-late { to { translate: 0 -3000px; } }
+		.sim-late[style*="position-anchor"] { animation: sim-late 1ms 80ms forwards; }`
+	);
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		classDropdown: "sim-late",
+		children: text("File"),
+	});
+	await screen.getByRole("button", { name: "File" }).click();
+	const menu = screen.getByRole("menu");
+	await expect.element(menu).toHaveAttribute("data-placement", "manual");
+	await settle();
+
+	const el = menu.element() as HTMLElement;
+	const anchor = el.parentElement!.getBoundingClientRect();
+	expect(el.getBoundingClientRect().top).toBeCloseTo(anchor.bottom + 4, 0);
+});
+
+test("placement: a manually placed menu follows its trigger", async (ctx) => {
+	addStyle(ctx, SIM_MISPLACED);
+	ctx.onTestFinished(() => {
+		document.body.style.removeProperty("padding-top");
+	});
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		classDropdown: "sim-misplaced",
+		children: text("File"),
+	});
+	await screen.getByRole("button", { name: "File" }).click();
+	const menu = screen.getByRole("menu");
+	await expect.element(menu).toHaveAttribute("data-placement", "manual");
+	await settle();
+
+	const el = menu.element() as HTMLElement;
+	const before = el.getBoundingClientRect().top;
+
+	// the trigger moves down 120px; a resize is one of the two things that tell the
+	// menu to look again (the other is a scroll, anywhere)
+	document.body.style.paddingTop = "120px";
+	window.dispatchEvent(new Event("resize"));
+
+	await expect.poll(() => el.getBoundingClientRect().top).toBeCloseTo(before + 120, 0);
+	const anchor = el.parentElement!.getBoundingClientRect();
+	expect(el.getBoundingClientRect().top).toBeCloseTo(anchor.bottom + 4, 0);
+});
+
+test("placement: a manually placed menu that has no room below goes above its trigger", async (ctx) => {
+	addStyle(ctx, SIM_MISPLACED);
+	ctx.onTestFinished(() => {
+		document.body.style.removeProperty("padding-top");
+	});
+	// push the trigger to the bottom of the viewport before opening
+	document.body.style.paddingTop = `${window.innerHeight - 80}px`;
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		classDropdown: "sim-misplaced",
+		children: text("File"),
+	});
+	await screen.getByRole("button", { name: "File" }).click();
+	const menu = screen.getByRole("menu");
+	await expect.element(menu).toHaveAttribute("data-placement", "manual");
+	await settle();
+
+	const el = menu.element() as HTMLElement;
+	const anchor = el.parentElement!.getBoundingClientRect();
+	const rect = el.getBoundingClientRect();
+	// pinned by `bottom`: flush above the trigger whatever the menu's height
+	expect(rect.bottom).toBeCloseTo(anchor.top - 4, 0);
+	expect(rect.top).toBeGreaterThanOrEqual(0);
+	expect(el.style.bottom).not.toBe("");
+	expect(el.style.top).toBe("");
+});
+
+test("placement: a menu that fits nowhere next to its trigger becomes the centered modal, with the page scroll locked until it closes", async (ctx) => {
+	// wider than the 414px test viewport: no placement next to the trigger can hold it
+	addStyle(ctx, `.sim-wide { width: 1000px; }`);
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		classDropdown: "sim-wide",
+		children: text("File"),
+	});
+	await screen.getByRole("button", { name: "File" }).click();
+	const menu = screen.getByRole("menu");
+	await expect.element(menu).toHaveAttribute("data-placement", "modal");
+
+	expect(backdrop()).not.toBeNull();
+	await expect.element(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+	expect(document.body.dataset.scrollLockCount).toBe("1");
+	expect(document.documentElement.style.overflow).toBe("hidden");
+
+	window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+	await expect.element(menu).not.toBeInTheDocument();
+	expect(document.body.dataset.scrollLockCount).toBeUndefined();
+});
+
+test("placement: each open session decides afresh", async (ctx) => {
+	addStyle(ctx, SIM_MISPLACED);
+	const screen = await render(DropdownMenu, {
+		items: fileMenuItems(),
+		classDropdown: "sim-misplaced",
+		children: text("File"),
+	});
+	const trigger = screen.getByRole("button", { name: "File" });
+	await trigger.click();
+	await expect
+		.element(screen.getByRole("menu"))
+		.toHaveAttribute("data-placement", "manual");
+
+	window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+	await expect.element(screen.getByRole("menu")).not.toBeInTheDocument();
+
+	// reopened: anchored first (the engine gets another chance), manual again once the
+	// check has seen it off-screen
+	await trigger.click();
+	await expect
+		.element(screen.getByRole("menu"))
+		.toHaveAttribute("data-placement", "manual");
+	await settle();
+	const el = screen.getByRole("menu").element() as HTMLElement;
+	const anchor = el.parentElement!.getBoundingClientRect();
+	expect(el.getBoundingClientRect().top).toBeCloseTo(anchor.bottom + 4, 0);
+});

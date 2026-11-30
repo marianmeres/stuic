@@ -5,6 +5,11 @@ import {
 	buildPositionTryFallbacks,
 	clampIntoViewport,
 } from "../../utils/anchor-position.js";
+import {
+	isAnchoredBoxPlaced,
+	isPlacedManually,
+	placeManually,
+} from "../../utils/manual-anchor-placement.js";
 import { BodyScroll } from "../../utils/body-scroll-locker.js";
 import { resolveContainerOption } from "../../utils/overlay-container.js";
 import type { THC } from "../../components/Thc/Thc.svelte";
@@ -105,6 +110,17 @@ const POSITION_MAP: Record<string, string> = {
 	left: "left",
 	right: "right",
 };
+
+/** What a hand-placed annotation tries after its position: what
+ *  `buildPositionTryFallbacks` gives the anchored one, minus the `span-top` /
+ *  `span-bottom` variants of `left`/`right`, which have no position of their own. */
+function annotationFallbacks(position: string): string[] {
+	const flips = ["flip-block", "flip-inline", "flip-both"];
+	if (position === "top" || position === "bottom") {
+		return [...flips, `${position}-span-left`, `${position}-span-right`];
+	}
+	return flips;
+}
 
 const _classAnnotation = `
 	bg-(--stuic-spotlight-annotation-bg) text-(--stuic-spotlight-annotation-text)
@@ -329,6 +345,9 @@ export function spotlight(targetEl: HTMLElement, fn?: () => SpotlightOptions) {
 	let resizeObserver: ResizeObserver | null = null;
 	let rafId: number | null = null;
 	let lastRect: DOMRect | null = null;
+	// Whether this spotlight holds a page scroll lock (taken once the scroll into
+	// view has settled, so not necessarily while visible)
+	let scrollLocked = false;
 	// True once the annotation is display:block and laid out — gates the
 	// viewport clamp so it never measures a `display:none` element (zeros).
 	let annotationShown = false;
@@ -413,7 +432,31 @@ export function spotlight(targetEl: HTMLElement, fn?: () => SpotlightOptions) {
 		// target moves (the anchor path has no built-in viewport clamping).
 		if (annotationEl) {
 			if (!isSupported) positionAnnotationFallback(rect, padding);
+			else placeAnnotation();
 			clampAnnotationIntoViewport();
+		}
+	}
+
+	/**
+	 * Check where the engine put the anchored annotation, and place it by hand when
+	 * it is away from the (padded) target or out of the overlay although it fits
+	 * next to it (see utils/manual-anchor-placement). Measured in WebKit 27.2, the
+	 * known misplacement does not reach the annotation, also on a scrolled page: its
+	 * anchor is a fixed element. This keeps it that way if that changes. A hand-placed
+	 * annotation is placed again on every reposition, since it no longer follows the
+	 * anchor by itself.
+	 */
+	function placeAnnotation() {
+		if (!annotationEl || !anchorEl || !annotationShown) return;
+		const position = currentOptions.position || "bottom";
+		// the same empirically measured CB the clamp uses
+		const cb = backdropEl ? backdropEl.getBoundingClientRect() : undefined;
+		const opts = { cb, position, fallbacks: annotationFallbacks(position) };
+		if (isPlacedManually(annotationEl)) {
+			placeManually(annotationEl, anchorEl, { ...opts, force: true });
+		} else if (!isAnchoredBoxPlaced(annotationEl, anchorEl, { cb })) {
+			debug("annotation misplaced by the engine, placing it by hand");
+			placeManually(annotationEl, anchorEl, opts);
 		}
 	}
 
@@ -518,6 +561,34 @@ export function spotlight(targetEl: HTMLElement, fn?: () => SpotlightOptions) {
 			undefined,
 			backdropEl ? backdropEl.getBoundingClientRect() : undefined
 		);
+	}
+
+	/**
+	 * Lock the page scroll once the scroll into view (if any) has settled. The lock
+	 * keeps the page where it starts and puts it back on unlock, so a lock taken
+	 * while the smooth scroll is still running would, on close, send the page back
+	 * to wherever that scroll had got to, away from the target.
+	 */
+	function lockScrollWhenSettled() {
+		const lock = () => {
+			if (!isVisible || scrollLocked) return;
+			BodyScroll.lock();
+			scrollLocked = true;
+		};
+		if (currentOptions.scrollIntoView === false) return lock();
+		const t0 = performance.now();
+		let last = "";
+		let still = 0;
+		const step = () => {
+			if (!isVisible) return;
+			const pos = `${window.scrollX},${window.scrollY}`;
+			still = pos === last ? still + 1 : 0;
+			last = pos;
+			// three frames without movement, or a second at most
+			if (still >= 3 || performance.now() - t0 > 1000) lock();
+			else requestAnimationFrame(step);
+		};
+		requestAnimationFrame(step);
 	}
 
 	function renderContent() {
@@ -657,8 +728,8 @@ export function spotlight(targetEl: HTMLElement, fn?: () => SpotlightOptions) {
 				renderContent();
 			}
 
-			// 4. Lock body scroll
-			BodyScroll.lock();
+			// 4. Lock page scroll (once the scroll into view has settled)
+			lockScrollWhenSettled();
 
 			// 5. Transition in
 			requestAnimationFrame(() => {
@@ -668,6 +739,7 @@ export function spotlight(targetEl: HTMLElement, fn?: () => SpotlightOptions) {
 					// Now display:block and laid out — clamp into the viewport before
 					// it fades in. Applies to both the anchor and fallback paths.
 					annotationShown = true;
+					if (isSupported) placeAnnotation();
 					clampAnnotationIntoViewport();
 					requestAnimationFrame(() => {
 						annotationEl?.classList.add("spot-visible");
@@ -719,8 +791,11 @@ export function spotlight(targetEl: HTMLElement, fn?: () => SpotlightOptions) {
 		resizeObserver = null;
 		stopAutoTrack();
 
-		// Unlock body scroll
-		BodyScroll.unlock();
+		// Unlock page scroll (only if this spotlight got to lock it)
+		if (scrollLocked) {
+			BodyScroll.unlock();
+			scrollLocked = false;
+		}
 
 		// Transition out
 		backdropEl?.classList.remove("spot-visible");
@@ -818,8 +893,9 @@ export function spotlight(targetEl: HTMLElement, fn?: () => SpotlightOptions) {
 				mountedComponent = null;
 			}
 
-			if (isVisible) {
+			if (scrollLocked) {
 				BodyScroll.unlock();
+				scrollLocked = false;
 			}
 
 			if (anchorEl) {
