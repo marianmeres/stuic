@@ -76,7 +76,15 @@ test("an `assets` change while the preview is open keeps the current index", asy
 	await expect.poll(() => currentName(screen.container)).toBe("alpha.jpg");
 
 	// Navigate inside the open preview (the dots are buttons named after their asset).
-	await screen.getByRole("button", { name: "beta.jpg" }).click();
+	// Native DOM click, not a Playwright pointer click: hovering a dot inserts its name
+	// tooltip right before the dots row, and without the Tailwind/component CSS (absent
+	// in browser tests) that tooltip sits in normal flow and pushes the 6px dot ~9px
+	// down. Under load the shift lands between the pointer's move and its press, the
+	// hit-target check fails, and the retries oscillate as the tooltip fades in and out
+	// until the click times out. Same fix as AssetsPreviewInline.svelte.test.ts.
+	const betaDot = screen.getByRole("button", { name: "beta.jpg" });
+	await expect.element(betaDot).toBeInTheDocument();
+	(betaDot.element() as HTMLElement).click();
 	await expect.poll(() => currentName(screen.container)).toBe("beta.jpg");
 
 	// The consumer hands over a new `assets` identity (e.g. an upload finished). Wait
