@@ -290,6 +290,18 @@
 		);
 		--_on-tint: var(--stuic-color-surface-success-foreground, var(--stuic-color-success));
 	}
+	/* info is optional in a theme schema: a theme without it draws info as primary */
+	.stuic-timeline-item[data-intent="info"] {
+		--_intent: var(--stuic-color-info, var(--stuic-color-primary));
+		--_tint: var(
+			--stuic-color-surface-info,
+			color-mix(in srgb, var(--_intent) 15%, var(--stuic-color-background))
+		);
+		--_on-tint: var(
+			--stuic-color-surface-info-foreground,
+			var(--stuic-color-surface-primary-foreground, var(--_intent))
+		);
+	}
 
 	.stuic-timeline-item[data-intent] .stuic-timeline-marker[data-marker="dot"] {
 		background: var(--_intent);

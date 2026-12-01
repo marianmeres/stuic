@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import type { HTMLAttributes } from "svelte/elements";
 	import type { TranslateFn } from "../../types.js";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type {
 		ValidateOptions,
 		ValidationResult,
@@ -50,7 +50,7 @@
 		 * Semantic color of the filled symbols. Unset (default) uses the fixed
 		 * "star amber" (`--stuic-rating-icon-color`) regardless of theme.
 		 */
-		intent?: IntentColorKey;
+		intent?: IntentKey;
 		/**
 		 * Raw svg/html string of the filled symbol (e.g. an `@marianmeres/icons-fns`
 		 * render result). Default: a filled star. Fill-based icons work best — the

@@ -235,15 +235,15 @@ CSS tokens: `--stuic-header-padding-x`, `--stuic-header-padding-y`, `--stuic-hea
 
 Action button with intent/variant/size system.
 
-| Prop        | Type                                                               | Default     | Description          |
-| ----------- | ------------------------------------------------------------------ | ----------- | -------------------- |
-| `intent`    | `"primary" \| "accent" \| "destructive" \| "warning" \| "success"` | `"primary"` | Semantic color       |
-| `variant`   | `"solid" \| "outline" \| "ghost" \| "soft" \| "link"`              | `"solid"`   | Visual treatment     |
-| `size`      | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`                             | `"md"`      | Button size          |
-| `icon`      | `IconRenderFn`                                                     | `undefined` | Icon render function |
-| `iconRight` | `IconRenderFn`                                                     | `undefined` | Right-side icon      |
-| `loading`   | `boolean`                                                          | `false`     | Show loading spinner |
-| `disabled`  | `boolean`                                                          | `false`     | Disable button       |
+| Prop        | Type                                                                         | Default     | Description          |
+| ----------- | ---------------------------------------------------------------------------- | ----------- | -------------------- |
+| `intent`    | `"primary" \| "accent" \| "destructive" \| "warning" \| "success" \| "info"` | `"primary"` | Semantic color       |
+| `variant`   | `"solid" \| "outline" \| "ghost" \| "soft" \| "link"`                        | `"solid"`   | Visual treatment     |
+| `size`      | `"xs" \| "sm" \| "md" \| "lg" \| "xl"`                                       | `"md"`      | Button size          |
+| `icon`      | `IconRenderFn`                                                               | `undefined` | Icon render function |
+| `iconRight` | `IconRenderFn`                                                               | `undefined` | Right-side icon      |
+| `loading`   | `boolean`                                                                    | `false`     | Show loading spinner |
+| `disabled`  | `boolean`                                                                    | `false`     | Disable button       |
 
 ```svelte
 <Button intent="primary" variant="solid" size="lg">Click me</Button>
@@ -685,13 +685,15 @@ Dialog factory for alert, confirm, and prompt dialogs.
 
 Closeable message banner with intent styling.
 
-| Prop          | Type                                                               | Default     | Description       |
-| ------------- | ------------------------------------------------------------------ | ----------- | ----------------- |
-| `intent`      | `"primary" \| "accent" \| "destructive" \| "warning" \| "success"` | `"primary"` | Semantic color    |
-| `dismissible` | `boolean`                                                          | `true`      | Show close button |
+| Prop        | Type                                                | Default | Description                                    |
+| ----------- | --------------------------------------------------- | ------- | ---------------------------------------------- |
+| `message`   | `THC \| Error \| null \| undefined`                 | -       | Message content; empty renders nothing         |
+| `intent`    | `"destructive" \| "warning" \| "success" \| "info"` | -       | Semantic color; none is the neutral look       |
+| `onDismiss` | `(() => void) \| null \| false`                     | -       | Dismiss callback; `null` / `false` hide the X  |
+| `withIcon`  | `boolean`                                           | -       | Show the default icon for the current `intent` |
 
 ```svelte
-<DismissibleMessage intent="warning">Please review your changes.</DismissibleMessage>
+<DismissibleMessage message="Please review your changes." intent="warning" />
 ```
 
 #### `Progress`
@@ -1098,22 +1100,22 @@ CSS tokens: `--stuic-user-avatar-menu-trigger-{radius,opacity-hover,outline-colo
 
 Inline rounded badge/tag/chip with intent + variant + size system. Polymorphic: renders as `<span>` (default), `<a>` (when `href` set), or `<button>` (when `onclick` set).
 
-| Prop             | Type                                                               | Default  | Description                                      |
-| ---------------- | ------------------------------------------------------------------ | -------- | ------------------------------------------------ |
-| `intent`         | `"primary" \| "accent" \| "destructive" \| "warning" \| "success"` | -        | Semantic color                                   |
-| `variant`        | `"solid" \| "outline" \| "ghost" \| "soft" \| "link"`              | `"soft"` | Visual treatment                                 |
-| `size`           | `"sm" \| "md" \| "lg"`                                             | `"md"`   | Pill size                                        |
-| `roundedFull`    | `boolean`                                                          | `true`   | Fully rounded (9999px). `false` → element radius |
-| `block`          | `boolean`                                                          | `false`  | Block-level flex (full width)                    |
-| `dot`            | `boolean`                                                          | `false`  | Status dot before content                        |
-| `dismissible`    | `boolean`                                                          | `false`  | Built-in X dismiss button                        |
-| `ondismiss`      | `(e: MouseEvent) => void`                                          | -        | Called when X clicked (stops propagation)        |
-| `active`         | `boolean`                                                          | `false`  | Selected state (filter-chip)                     |
-| `muted`          | `boolean`                                                          | `false`  | Lower opacity                                    |
-| `href`, `target` | `string`                                                           | -        | Render as `<a>`                                  |
-| `onclick`        | `(e: MouseEvent) => void`                                          | -        | Render as `<button>`                             |
-| `contentBefore`  | `THC`                                                              | -        | Content before children                          |
-| `contentAfter`   | `THC`                                                              | -        | Content after children                           |
+| Prop             | Type                                                                         | Default  | Description                                      |
+| ---------------- | ---------------------------------------------------------------------------- | -------- | ------------------------------------------------ |
+| `intent`         | `"primary" \| "accent" \| "destructive" \| "warning" \| "success" \| "info"` | -        | Semantic color                                   |
+| `variant`        | `"solid" \| "outline" \| "ghost" \| "soft" \| "link"`                        | `"soft"` | Visual treatment                                 |
+| `size`           | `"sm" \| "md" \| "lg"`                                                       | `"md"`   | Pill size                                        |
+| `roundedFull`    | `boolean`                                                                    | `true`   | Fully rounded (9999px). `false` → element radius |
+| `block`          | `boolean`                                                                    | `false`  | Block-level flex (full width)                    |
+| `dot`            | `boolean`                                                                    | `false`  | Status dot before content                        |
+| `dismissible`    | `boolean`                                                                    | `false`  | Built-in X dismiss button                        |
+| `ondismiss`      | `(e: MouseEvent) => void`                                                    | -        | Called when X clicked (stops propagation)        |
+| `active`         | `boolean`                                                                    | `false`  | Selected state (filter-chip)                     |
+| `muted`          | `boolean`                                                                    | `false`  | Lower opacity                                    |
+| `href`, `target` | `string`                                                                     | -        | Render as `<a>`                                  |
+| `onclick`        | `(e: MouseEvent) => void`                                                    | -        | Render as `<button>`                             |
+| `contentBefore`  | `THC`                                                                        | -        | Content before children                          |
+| `contentAfter`   | `THC`                                                                        | -        | Content after children                           |
 
 ```svelte
 <Pill intent="success" dot>Online</Pill>
@@ -2459,6 +2461,7 @@ import type {
 	ColorValue, // { DEFAULT, hover?, active? }
 	SingleColor, // string | ColorValue
 	IntentColorKey, // "primary" | "accent" | "destructive" | "warning" | "success"
+	IntentKey, // IntentColorKey | "info" — what a component's `intent` prop accepts
 	RolePairedKey, // "background" | "surface" | "muted"
 	RoleSingleKey, // "foreground" | "border" | "input" | "ring"
 	GeneratedTokens, // Record<string, string>
@@ -2475,7 +2478,10 @@ Defined in theme CSS files (`@marianmeres/design-tokens/css/`). Override in `:ro
 
 #### Intent Colors
 
-Each intent (`primary`, `accent`, `destructive`, `warning`, `success`) provides:
+Each intent (`primary`, `accent`, `destructive`, `warning`, `success`, `info`) provides
+the tokens below. `info` (neutral information) is optional in a theme schema: a theme
+without it has none of its tokens, so read them with a fallback
+(`var(--stuic-color-info, var(--stuic-color-primary))`).
 
 | Token                                      | Purpose              |
 | ------------------------------------------ | -------------------- |

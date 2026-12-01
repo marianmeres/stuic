@@ -37,7 +37,7 @@ Any other attribute (`aria-label`, `data-*`, …) is passed to the `<ol>`.
 | `time`        | `THC`            | Time label, preformatted ("2 hours ago"); falls back to `formatTime(datetime)` when omitted           |
 | `datetime`    | `string \| Date` | Machine-readable timestamp → `<time datetime="…">` (a `Date` becomes ISO 8601); never displayed alone |
 | `icon`        | `THC`            | Marker content (e.g. `{ html: iconCheck() }`); switches the marker from dot to icon bubble            |
-| `intent`      | `IntentColorKey` | `"primary" \| "accent" \| "success" \| "warning" \| "destructive"` — colors the marker                |
+| `intent`      | `IntentKey`      | `"primary" \| "accent" \| "success" \| "warning" \| "destructive" \| "info"` — colors the marker      |
 | `href`        | `string`         | Renders the title as a link                                                                           |
 
 ## Snippet Props

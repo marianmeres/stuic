@@ -179,8 +179,8 @@ importers:
         specifier: ^1.0.1
         version: 1.0.1
       '@marianmeres/design-tokens':
-        specifier: ^1.25.0
-        version: 1.25.0
+        specifier: ^1.28.0
+        version: 1.28.0
       '@marianmeres/icons-fns':
         specifier: ^6.0.0
         version: 6.0.0
@@ -755,8 +755,8 @@ packages:
   '@marianmeres/cron-parser@1.0.1':
     resolution: {integrity: sha512-m81FHzAjl0lL4WTFuJb7Kj9IoiN23Hp3hG38YRl217+tLdJkcHaVvxcCEPUkQiCX5n12i/HgrJt6kXRD7oK/aA==}
 
-  '@marianmeres/design-tokens@1.25.0':
-    resolution: {integrity: sha512-MEMk2Bwl8FEc4GEYJpQGNIf8EhpIk8WqDE6szH5qrKoYW2B2czfxbrDHOExL7KMC9SZKDfwR/qoEmNPk6G/kNg==}
+  '@marianmeres/design-tokens@1.28.0':
+    resolution: {integrity: sha512-0NJZU72muTIXkP56Nm1wUXEkrdKkZyoRnncazAwqr+TEkJ3dcDNoxJCbrweUoiFIXXsZx3j6GmuHJxUuWfAWYg==}
 
   '@marianmeres/icons-fns@6.0.0':
     resolution: {integrity: sha512-JjoKbTeRrIMA3U2JGWOOvOjX2zlnEK/aTevyrSnE4+ABeODFssoBJW5Tds2cZ2BJcEp7qd/rlyV9ojnWSjgyvQ==}
@@ -2877,7 +2877,7 @@ snapshots:
 
   '@marianmeres/cron-parser@1.0.1': {}
 
-  '@marianmeres/design-tokens@1.25.0': {}
+  '@marianmeres/design-tokens@1.28.0': {}
 
   '@marianmeres/icons-fns@6.0.0': {}
 

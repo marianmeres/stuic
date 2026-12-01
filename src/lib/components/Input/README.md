@@ -498,7 +498,7 @@ A modal-based multi-select/single-select component with search functionality, ty
 | `ordered`           | `boolean`                                                  | `false`    | Opt-in: add an "Arrange" screen to manually order the selection (multi-select only)      |
 | `chips`             | `boolean`                                                  | `false`    | Opt-in: show the selection as inline removable chips; picking still happens in the modal |
 | `classChip`         | `string`                                                   | -          | Classes for each chip (`chips` mode)                                                     |
-| `chipIntent`        | `IntentColorKey`                                           | -          | Pill intent of the chips (`chips` mode)                                                  |
+| `chipIntent`        | `IntentKey`                                                | -          | Pill intent of the chips (`chips` mode)                                                  |
 | `renderOptionLabel` | `(item: Item) => string`                                   | -          | Custom option label renderer                                                             |
 | `renderOptionGroup` | `(s: string) => string`                                    | -          | Custom optgroup label renderer                                                           |
 | `renderValue`       | `(stringifiedItems: string) => string`                     | -          | Custom value display renderer                                                            |

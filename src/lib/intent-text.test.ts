@@ -25,11 +25,11 @@ import { dirname, relative, resolve } from "node:path";
 //   not declared      an override hook: the fallback is the default, so that is followed
 
 const SRC_LIB = resolve(import.meta.dirname);
-const INTENTS = "primary|accent|destructive|warning|success";
+const INTENTS = "primary|accent|destructive|warning|success|info";
 const RAW_INTENT = new RegExp(`^--stuic-color-(${INTENTS})(-hover|-active)?$`);
 
-/** The tokens a theme provides: every custom property of the theme the library ships with. */
-const THEME = new Set(
+/** The tokens of the theme the library ships with. */
+const BUNDLED = new Set(
 	[
 		...readFileSync(
 			createRequire(import.meta.url).resolve("@marianmeres/design-tokens/css/stone.css"),
@@ -37,6 +37,20 @@ const THEME = new Set(
 		).matchAll(/(--stuic-color-[\w-]+)\s*:/g),
 	].map((m) => m[1])
 );
+
+/**
+ * The `info` intent's tokens, named after `success`'s. `info` is optional in a theme schema
+ * (a theme generated without it has none of them), so they count as theme tokens whether
+ * or not the bundled theme carries them, and every read needs a fallback (tested below).
+ */
+const INFO = new Set(
+	[...BUNDLED]
+		.filter((t) => /^--stuic-color-(surface-)?success(-|$)/.test(t))
+		.map((t) => t.replace("success", "info"))
+);
+
+/** The tokens a theme provides. */
+const THEME = new Set([...BUNDLED, ...INFO]);
 
 /**
  * `color` declarations that are allowed to end on a raw intent, each with its reason.
@@ -158,6 +172,21 @@ const endsOnRawIntent = (value: string, file: string) =>
 test("the parser reads the stylesheets (a parse that yields nothing proves nothing)", () => {
 	expect(THEME.size).toBeGreaterThan(50);
 	expect(THEME.has("--stuic-color-surface-warning-foreground")).toBe(true);
+	expect([...INFO].sort()).toEqual(
+		[
+			"info",
+			"info-hover",
+			"info-active",
+			"info-foreground",
+			"info-foreground-hover",
+			"info-foreground-active",
+			"surface-info",
+			"surface-info-foreground",
+			"surface-info-border",
+		]
+			.map((t) => `--stuic-color-${t}`)
+			.sort()
+	);
 	expect(ALL.length).toBeGreaterThan(3000);
 	expect(ALL.filter((d) => d.prop === "color").length).toBeGreaterThan(300);
 	// a chain it must be able to follow: a private var, per intent, down to the theme
@@ -209,4 +238,35 @@ test("every --stuic-color-* token the library reads exists in the bundled theme"
 	}
 
 	expect([...unknown].sort()).toEqual([]);
+});
+
+// `info` is the one intent a theme may leave out, and a var() of an undefined token with no
+// fallback makes its declaration invalid (a transparent fill, an inherited text colour). So
+// every read of an info token names what to draw on a theme without it.
+test("every --stuic-color-*info* read has a fallback", () => {
+	const bare: string[] = [];
+	const sources = [
+		...files(SRC_LIB, ".css"),
+		...files(SRC_LIB, ".svelte"),
+		...files(SRC_LIB, ".ts").filter((f) => !f.endsWith(".test.ts")),
+	];
+	let reads = 0;
+	for (const file of sources) {
+		const source = stripComments(readFileSync(file, "utf-8"));
+		// every var(), nested ones included: what follows the name says if it has a fallback
+		for (const [, name, next] of source.matchAll(
+			/var\(\s*(--stuic-color-[\w-]+)\s*([,)])/g
+		)) {
+			if (!INFO.has(name)) continue;
+			reads++;
+			if (next === ")") bare.push(`${name} (${rel(file)})`);
+		}
+		// and the Tailwind shorthand, which cannot carry one
+		for (const [utility, name] of source.matchAll(/[a-z]-\((--stuic-color-[\w-]+)\)/g)) {
+			if (INFO.has(name)) bare.push(`${utility} (${rel(file)})`);
+		}
+	}
+
+	expect(reads).toBeGreaterThan(20); // a scan that finds nothing proves nothing
+	expect(bare.sort()).toEqual([]);
 });

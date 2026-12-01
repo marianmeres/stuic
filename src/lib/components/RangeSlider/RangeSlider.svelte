@@ -12,14 +12,14 @@
 <script lang="ts" module>
 	import type { Snippet } from "svelte";
 	import type { HTMLAttributes } from "svelte/elements";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type {
 		ValidateOptions,
 		ValidationResult,
 	} from "../../actions/validate.svelte.js";
 	import type { TranslateFn } from "../../types.js";
 
-	export type RangeSliderIntent =
-		"primary" | "accent" | "success" | "warning" | "destructive";
+	export type RangeSliderIntent = IntentKey;
 
 	export type RangeSliderOrientation = "horizontal" | "vertical";
 

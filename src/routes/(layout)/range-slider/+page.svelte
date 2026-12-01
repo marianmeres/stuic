@@ -99,6 +99,9 @@
 	<span class="flex items-center gap-1">
 		<RangeSlider intent="destructive" start={20} end={70} size="sm" /> destructive
 	</span>
+	<span class="flex items-center gap-1">
+		<RangeSlider intent="info" start={20} end={70} size="sm" /> info
+	</span>
 </div>
 
 <h3 class="font-semibold mb-2">

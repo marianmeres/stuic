@@ -489,6 +489,15 @@
 		--stuic-gantt-bar-text: var(--stuic-color-destructive-foreground);
 	}
 
+	/* info is optional in a theme schema: a theme without it draws info as primary */
+	.stuic-gantt-bar[data-intent="info"] {
+		--stuic-gantt-bar-bg: var(--stuic-color-info, var(--stuic-color-primary));
+		--stuic-gantt-bar-text: var(
+			--stuic-color-info-foreground,
+			var(--stuic-color-primary-foreground)
+		);
+	}
+
 	/* ============================================================================
 	   EMPTY
 	   ============================================================================ */

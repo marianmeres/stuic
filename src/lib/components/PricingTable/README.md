@@ -105,7 +105,7 @@ A data-driven pricing tiers component for displaying plan comparisons with featu
 | `ctaLabel`            | `THC`                                                       | -                                     | CTA button label                                                            |
 | `ctaOnClick`          | `(tier, period) => void`                                    | -                                     | CTA click handler                                                           |
 | `ctaHref`             | `string`                                                    | -                                     | CTA as anchor link                                                          |
-| `ctaIntent`           | `IntentColorKey`                                            | `"primary"` (highlighted)             | CTA color intent                                                            |
+| `ctaIntent`           | `IntentKey`                                                 | `"primary"` (highlighted)             | CTA color intent                                                            |
 | `ctaVariant`          | `ButtonVariant`                                             | `"solid"` (highlighted) / `"outline"` | CTA visual variant                                                          |
 | `highlighted`         | `boolean`                                                   | `false`                               | Mark as recommended/popular                                                 |
 | `highlightedBadge`    | `THC`                                                       | -                                     | Badge text (e.g. "Most Popular")                                            |

@@ -74,8 +74,7 @@
 	   DEFAULT (NO INTENT): NEUTRAL MUTED APPEARANCE
 	   ============================================================================= */
 
-	.stuic-dismissible-message:not([data-intent]),
-	.stuic-dismissible-message[data-intent="info"] {
+	.stuic-dismissible-message:not([data-intent]) {
 		--_bg: var(--stuic-color-surface);
 		--_text: var(--stuic-color-surface-foreground);
 		--_border: var(--stuic-color-border);
@@ -136,5 +135,16 @@
 			--stuic-color-surface-success-border,
 			color-mix(in srgb, var(--stuic-color-success) 30%, var(--stuic-color-background))
 		);
+	}
+
+	/* Info: neutral information. info is optional in a theme schema: a theme without it
+	   keeps the neutral (no intent) look, as info had before themes carried the colour */
+	.stuic-dismissible-message[data-intent="info"] {
+		--_bg: var(--stuic-color-surface-info, var(--stuic-color-surface));
+		--_text: var(
+			--stuic-color-surface-info-foreground,
+			var(--stuic-color-surface-foreground)
+		);
+		--_border: var(--stuic-color-surface-info-border, var(--stuic-color-border));
 	}
 }

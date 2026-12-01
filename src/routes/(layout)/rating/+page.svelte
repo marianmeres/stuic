@@ -128,6 +128,7 @@
 			<Rating value={3} intent="success" />
 			<Rating value={3} intent="warning" />
 			<Rating value={3} intent="destructive" />
+			<Rating value={3} intent="info" />
 		</div>
 	</section>
 

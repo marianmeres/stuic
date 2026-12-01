@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import type { Snippet } from "svelte";
 	import type { ValidateOptions } from "../../../actions/validate.svelte.js";
-	import type { IntentColorKey } from "../../../utils/design-tokens.js";
+	import type { IntentKey } from "../../../utils/design-tokens.js";
 	import type { THC } from "../../Thc/Thc.svelte";
 	import type { InputWrapClassProps } from "../types.js";
 
@@ -49,7 +49,7 @@
 		/** Classes for each chip (Pill) */
 		classChip?: string;
 		/** Pill intent of the chips */
-		chipIntent?: IntentColorKey;
+		chipIntent?: IntentKey;
 		/** Open the picker (trailing button, or a click on the empty part of the row) */
 		onOpen: () => void;
 		/** A chip's × was pressed */

@@ -76,6 +76,10 @@
 	.stuic-rating[data-intent="destructive"] {
 		--_color: var(--stuic-color-destructive);
 	}
+	/* info is optional in a theme schema: a theme without it draws info as primary */
+	.stuic-rating[data-intent="info"] {
+		--_color: var(--stuic-color-info, var(--stuic-color-primary));
+	}
 
 	/* ============================================================================
 	   ITEM (one symbol: icon stack + hit zones)

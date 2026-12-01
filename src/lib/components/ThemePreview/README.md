@@ -81,6 +81,7 @@ Communicate **purpose** and **meaning**:
 | `--stuic-color-destructive` | Dangerous/irreversible actions |
 | `--stuic-color-warning`     | Caution states                 |
 | `--stuic-color-success`     | Positive outcomes              |
+| `--stuic-color-info`        | Neutral information (optional) |
 
 Each intent has states and foregrounds:
 
@@ -90,6 +91,10 @@ Each intent has states and foregrounds:
 - `--stuic-color-{intent}-foreground` - text on base
 - `--stuic-color-{intent}-foreground-hover`
 - `--stuic-color-{intent}-foreground-active`
+
+`info` is the one optional intent: a theme schema may leave it out (every bundled theme
+defines it), and then none of its tokens exist. Read it with a fallback, e.g.
+`var(--stuic-color-info, var(--stuic-color-primary))`.
 
 ### Role Colors
 

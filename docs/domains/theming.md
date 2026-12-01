@@ -10,7 +10,7 @@ See also: [Design Tokens Manual](../DESIGN_TOKENS_MANUAL.md) for token philosoph
 
 ## Token Schema
 
-### Intent Colors (5 types)
+### Intent Colors (6 types)
 
 Each intent has 6 variants:
 
@@ -23,7 +23,33 @@ Each intent has 6 variants:
 --stuic-color-{intent}-foreground-active  # Text on active
 ```
 
-**Intents:** `primary`, `accent`, `destructive`, `warning`, `success`
+**Intents:** `primary`, `accent`, `destructive`, `warning`, `success`, `info`
+
+`primary` and `accent` are the brand. `destructive`, `warning`, `success` and `info` are
+semantic, and `info` is the quiet one: neutral information, neither good news nor a warning
+(a planned job, a notice). Every bundled theme draws it as a near-grey blue; the six
+monochrome themes (`stone` among them) reuse their `success` grey.
+
+**`info` is optional.** design-tokens types it as `IntentOptionalKey`, so a theme schema may
+leave it out, and a stylesheet generated from such a schema has none of the nine
+`--stuic-color-info*` / `--stuic-color-surface-info*` tokens. Every read of one therefore
+carries a fallback, which `src/lib/intent-text.test.ts` enforces. The fallback is the
+`primary` token of the same role, except where a component drew `info` before themes carried
+it: `DismissibleMessage` falls back to its neutral (no intent) look, `Notifications` to the
+`surface-1` card.
+
+```css
+.stuic-my-component[data-intent="info"] {
+	--_fill: var(--stuic-color-info, var(--stuic-color-primary));
+	--_on-tint: var(
+		--stuic-color-surface-info-foreground,
+		var(--stuic-color-surface-primary-foreground, var(--stuic-color-primary))
+	);
+}
+```
+
+Components type their `intent` prop as `IntentKey` (`IntentColorKey | "info"`), not
+`IntentColorKey`, which stays the five intents a theme must define.
 
 ### Surface Intent Colors (auto-generated)
 
@@ -148,6 +174,7 @@ Consumer-facing theme API from `@marianmeres/stuic`:
 | `ColorValue`                                | type     | Color with optional hover/active states                            |
 | `SingleColor`                               | type     | `string \| ColorValue` (used for single role colors)               |
 | `IntentColorKey`                            | type     | `"primary" \| "accent" \| "destructive" \| "warning" \| "success"` |
+| `IntentKey`                                 | type     | `IntentColorKey \| "info"`: what an `intent` prop accepts          |
 | `RolePairedKey`                             | type     | `"background" \| "surface" \| "muted"`                             |
 | `RoleSingleKey`                             | type     | `"foreground" \| "border" \| "input" \| "ring"`                    |
 | `generateThemeCss(schema, prefix?)`         | function | Generate complete CSS string from a `ThemeSchema`                  |

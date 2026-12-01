@@ -21,7 +21,7 @@
 		type ValidationResult,
 	} from "../../actions/validate.svelte.js";
 	import type { TranslateFn } from "../../types.js";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import { getId } from "../../utils/get-id.js";
 	import { maybeJsonParse } from "../../utils/maybe-json-parse.js";
 	import { waitForNextRepaint } from "../../utils/paint.js";
@@ -103,7 +103,7 @@
 		/** Classes for each chip (`chips` mode only) */
 		classChip?: string;
 		/** Pill intent of the chips (`chips` mode only) */
-		chipIntent?: IntentColorKey;
+		chipIntent?: IntentKey;
 		showIconsCheckbox?: boolean;
 		showIconsRadio?: boolean;
 		searchPlaceholder?: string;

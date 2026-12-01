@@ -41,11 +41,19 @@
 	   Each type sets the color palette via internal CSS vars.
 	   ============================================================================ */
 
-	/* Default / info */
+	/* Default (a custom type with no rule of its own) */
 	.stuic-notification {
 		--_bg: var(--stuic-color-surface-1);
 		--_text: var(--stuic-color-surface-1-foreground);
 		--_border: var(--stuic-color-surface-1-hover);
+	}
+
+	/* info is optional in a theme schema: a theme without it keeps the default look above,
+	   which is how info drew before themes carried the colour */
+	.stuic-notification[data-type="info"] {
+		--_bg: var(--stuic-color-info, var(--stuic-color-surface-1));
+		--_text: var(--stuic-color-info-foreground, var(--stuic-color-surface-1-foreground));
+		--_border: var(--stuic-color-info-hover, var(--stuic-color-surface-1-hover));
 	}
 
 	.stuic-notification[data-type="success"] {

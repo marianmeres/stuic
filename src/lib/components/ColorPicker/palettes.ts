@@ -63,6 +63,7 @@ export const COLOR_PICKER_PALETTE_THEME: ColorPickerSwatch[] = [
 	{ value: "var(--stuic-color-success)", label: "success" },
 	{ value: "var(--stuic-color-warning)", label: "warning" },
 	{ value: "var(--stuic-color-destructive)", label: "destructive" },
+	{ value: "var(--stuic-color-info, var(--stuic-color-primary))", label: "info" },
 	{ value: "var(--stuic-color-foreground)", label: "foreground" },
 	{ value: "var(--stuic-color-muted-foreground)", label: "muted_foreground" },
 	{ value: "var(--stuic-color-muted)", label: "muted" },

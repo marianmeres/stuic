@@ -403,6 +403,16 @@
 	border: 1px solid var(--stuic-color-surface-success-border);
 }
 
+/* info is optional in a theme schema: a theme without it shows the plain surface */
+.stuic-theme-preview .highlight-box.info {
+	background: var(--stuic-color-surface-info, var(--stuic-color-surface));
+	color: var(
+		--stuic-color-surface-info-foreground,
+		var(--stuic-color-surface-foreground)
+	);
+	border: 1px solid var(--stuic-color-surface-info-border, var(--stuic-color-border));
+}
+
 /* ============================================================================
    TYPOGRAPHY SECTION
    ============================================================================ */

@@ -191,6 +191,11 @@ intent color:
 | `destructive` | `--stuic-color-surface-destructive` | `--stuic-color-surface-destructive-foreground` | `--stuic-color-surface-destructive-border` |
 | `warning`     | `--stuic-color-surface-warning`     | `--stuic-color-surface-warning-foreground`     | `--stuic-color-surface-warning-border`     |
 | `success`     | `--stuic-color-surface-success`     | `--stuic-color-surface-success-foreground`     | `--stuic-color-surface-success-border`     |
+| `info`        | `--stuic-color-surface-info`        | `--stuic-color-surface-info-foreground`        | `--stuic-color-surface-info-border`        |
+
+With no `intent` the message is neutral (`--stuic-color-surface`, its foreground and
+`--stuic-color-border`). `info` is optional in a theme schema, and under a theme without it
+an `info` message draws that same neutral look.
 
 Customize these in your theme file to change all components at once.
 

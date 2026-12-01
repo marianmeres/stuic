@@ -1,6 +1,6 @@
 import type { Component } from "svelte";
 import type { THC } from "../Thc/Thc.svelte";
-import type { IntentColorKey } from "../../utils/design-tokens.js";
+import type { IntentKey } from "../../utils/design-tokens.js";
 
 // const clog = createClog("alert-confirm-prompt-stack").debug;
 
@@ -77,9 +77,9 @@ export interface AlertConfirmPromptObj extends Record<string, any> {
 	classButtonPrimary?: string;
 	classButtonCancel?: string;
 	classButtonCustom?: string;
-	intentButtonPrimary?: IntentColorKey;
-	intentButtonCancel?: IntentColorKey;
-	intentButtonCustom?: IntentColorKey;
+	intentButtonPrimary?: IntentKey;
+	intentButtonCancel?: IntentKey;
+	intentButtonCustom?: IntentKey;
 }
 
 const isFn = (v: unknown) => typeof v === "function";

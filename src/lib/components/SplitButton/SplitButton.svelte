@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import type { HTMLAttributes } from "svelte/elements";
 	import type { Snippet } from "svelte";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type {
 		Props as ButtonProps,
 		ButtonVariant,
@@ -41,7 +41,7 @@
 		/** Primary click handler. */
 		onclick?: (e: MouseEvent) => void;
 		/** Color intent forwarded to the primary button. */
-		intent?: IntentColorKey;
+		intent?: IntentKey;
 		/** Visual variant forwarded to the primary button. */
 		variant?: ButtonVariant | string;
 		/** Size preset forwarded to both segments. */

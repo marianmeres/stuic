@@ -2,7 +2,7 @@
 	import type { HTMLOlAttributes } from "svelte/elements";
 	import type { Snippet } from "svelte";
 	import type { THC } from "../Thc/Thc.svelte";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 
 	/** Which side of the rail the content sits on */
 	export type TimelineAlign = "start" | "alternate";
@@ -34,7 +34,7 @@
 		 */
 		icon?: THC;
 		/** Semantic marker color (dot fill, or the bubble's soft tint) */
-		intent?: IntentColorKey;
+		intent?: IntentKey;
 		/** When set, the title renders as a link */
 		href?: string;
 	}

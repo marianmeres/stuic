@@ -31,7 +31,12 @@
 	export const INTENT_COLORS = ["primary", "accent"] as const;
 
 	/** Intent colors to demonstrate */
-	export const INTENT_OTHER_COLORS = ["destructive", "warning", "success"] as const;
+	export const INTENT_OTHER_COLORS = [
+		"destructive",
+		"warning",
+		"success",
+		"info",
+	] as const;
 
 	/** Button variants to demonstrate */
 	export const BUTTON_VARIANTS = ["solid", "soft", "outline", "ghost", "link"] as const;
@@ -174,6 +179,11 @@
 				<div class="highlight-box success">
 					<strong>Success Highlight</strong>
 					<p>This box uses success intent colors for positive feedback.</p>
+				</div>
+
+				<div class="highlight-box info">
+					<strong>Info Highlight</strong>
+					<p>This box uses info intent colors for neutral information.</p>
 				</div>
 			</section>
 

@@ -1,12 +1,13 @@
 <script lang="ts" module>
 	import type { Snippet } from "svelte";
 	import type { FormEventHandler, HTMLLabelAttributes } from "svelte/elements";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type {
 		ValidateOptions,
 		ValidationResult,
 	} from "../../actions/validate.svelte.js";
 
-	export type SwitchIntent = "primary" | "accent" | "success" | "warning" | "destructive";
+	export type SwitchIntent = IntentKey;
 
 	export interface Props extends Omit<HTMLLabelAttributes, "children" | "onchange"> {
 		button?: HTMLButtonElement;

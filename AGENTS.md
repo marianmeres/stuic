@@ -65,6 +65,11 @@ Theme CSS files are not bundled in this package — they're provided by `@marian
 9. Use a raw intent color as text (`color: var(--stuic-color-destructive)`). The raw intent
    is a fill; intent-colored text and glyphs read `--stuic-color-surface-{intent}-foreground`
    (see [Theming](./docs/domains/theming.md)). Enforced by `src/lib/intent-text.test.ts`.
+10. Read an `info` token (`--stuic-color-info*`, `--stuic-color-surface-info*`) without a
+    fallback. `info` is optional in a theme schema, so a theme may have none of them; fall
+    back to the `primary` token of the same role. Type an `intent` prop as `IntentKey`
+    (`IntentColorKey | "info"`), not `IntentColorKey`. Also enforced by
+    `src/lib/intent-text.test.ts`.
 
 ### CSS Variable Pattern
 

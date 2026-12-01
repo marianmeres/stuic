@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import type { AlertConfirmPromptStack } from "./alert-confirm-prompt-stack.svelte.js";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 
 	export interface Props {
 		acp?: AlertConfirmPromptStack;
@@ -22,12 +22,12 @@
 		classButtonCancel?: string;
 		classButtonCustom?: string;
 		classButtonPrimary?: string;
-		intentButtonCancel?: IntentColorKey;
-		intentButtonCustom?: IntentColorKey;
+		intentButtonCancel?: IntentKey;
+		intentButtonCustom?: IntentKey;
 		/** Intent of the primary (OK) button. Defaults to `"primary"`, except for
 		 * `"warn"` confirm/prompt dialogs, which default to `"destructive"`. A dialog
 		 * option of the same name wins over this. */
-		intentButtonPrimary?: IntentColorKey;
+		intentButtonPrimary?: IntentKey;
 		classSpinnerBox?: string;
 		defaultIcons?: Partial<
 			Record<"info" | "success" | "warn" | "error" | "spinner", () => string | undefined>

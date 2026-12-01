@@ -1,7 +1,7 @@
 <script lang="ts">
 	import {
 		Pill,
-		type IntentColorKey,
+		type IntentKey,
 		type PillVariant,
 		type PillSize,
 		iconCheck,
@@ -10,13 +10,14 @@
 		iconTrash,
 	} from "#lib/index.js";
 
-	const intents: (IntentColorKey | undefined)[] = [
+	const intents: (IntentKey | undefined)[] = [
 		undefined,
 		"primary",
 		"accent",
 		"destructive",
 		"warning",
 		"success",
+		"info",
 	];
 
 	const variants: PillVariant[] = ["solid", "outline", "ghost", "soft", "link"];

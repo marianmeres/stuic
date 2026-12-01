@@ -3,7 +3,7 @@
 	import type { Snippet } from "svelte";
 	import type { Weekday } from "@marianmeres/calendar-utils";
 	import type { THC } from "../Thc/Thc.svelte";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type {
 		GanttAxis,
 		GanttColumn,
@@ -27,7 +27,7 @@
 		/** Text on the bar (see `barLabels`) */
 		label?: THC;
 		/** Semantic color */
-		intent?: IntentColorKey;
+		intent?: IntentKey;
 		/** `0`–`1` — a darker fill from the bar's start ("% complete") */
 		progress?: number;
 		/** Draw a diamond at `from` instead of a bar (`to` is ignored) */

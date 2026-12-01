@@ -1,6 +1,6 @@
 <script lang="ts" module>
 	import type { Snippet } from "svelte";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type { THC } from "../Thc/Thc.svelte";
 	import type { TranslateFn } from "../../types.js";
 	import type { Props as ButtonProps } from "../Button/Button.svelte";
@@ -55,9 +55,9 @@
 		 */
 		feedbackDuration?: number;
 		/** Button intent while "copied" (default `"success"`). `false` keeps `intent`. */
-		intentCopied?: IntentColorKey | false;
+		intentCopied?: IntentKey | false;
 		/** Button intent while in "error" (default `"destructive"`). `false` keeps `intent`. */
-		intentError?: IntentColorKey | false;
+		intentError?: IntentKey | false;
 		/** Fired after a successful copy, with the text that was copied. */
 		onCopied?: (text: string) => void;
 		/** Fired when the copy failed (clipboard unavailable, permission denied, getter threw). */

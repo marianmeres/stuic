@@ -55,21 +55,21 @@ Any other attribute (`aria-label`, `style`, `data-*`, …) is passed to the root
 
 ### `GanttBar`
 
-| Field       | Type             | Description                                                               |
-| ----------- | ---------------- | ------------------------------------------------------------------------- |
-| `from`      | `string \| Date` | First day, inclusive. `YYYY-MM-DD`, or a `Date` (its **local** date)      |
-| `to`        | `string \| Date` | Last day, **inclusive**. Omitted = a single day                           |
-| `label`     | `THC`            | Text on the bar (see `barLabels`)                                         |
-| `intent`    | `IntentColorKey` | `"primary" \| "accent" \| "success" \| "warning" \| "destructive"`        |
-| `progress`  | `number`         | `0`–`1` — a darker fill from the bar's start ("% complete"); clamped      |
-| `milestone` | `boolean`        | Draw a diamond at `from` instead of a bar (`to` is ignored)               |
-| `inset`     | `boolean`        | Draw thinner and on top — an emphasis range inside a wider bar of the row |
-| `href`      | `string`         | Renders the bar as a link                                                 |
-| `title`     | `string`         | Native tooltip — the cheap way to show what a bar has no room for         |
-| `disabled`  | `boolean`        | Not clickable, dimmed                                                     |
-| `id`        | `string`         | Stable key (falls back to the index)                                      |
-| `class`     | `string`         | Additional classes for this bar                                           |
-| `data`      | `unknown`        | Anything of yours — handed back by `onSelect`                             |
+| Field       | Type             | Description                                                                  |
+| ----------- | ---------------- | ---------------------------------------------------------------------------- |
+| `from`      | `string \| Date` | First day, inclusive. `YYYY-MM-DD`, or a `Date` (its **local** date)         |
+| `to`        | `string \| Date` | Last day, **inclusive**. Omitted = a single day                              |
+| `label`     | `THC`            | Text on the bar (see `barLabels`)                                            |
+| `intent`    | `IntentKey`      | `"primary" \| "accent" \| "success" \| "warning" \| "destructive" \| "info"` |
+| `progress`  | `number`         | `0`–`1` — a darker fill from the bar's start ("% complete"); clamped         |
+| `milestone` | `boolean`        | Draw a diamond at `from` instead of a bar (`to` is ignored)                  |
+| `inset`     | `boolean`        | Draw thinner and on top — an emphasis range inside a wider bar of the row    |
+| `href`      | `string`         | Renders the bar as a link                                                    |
+| `title`     | `string`         | Native tooltip — the cheap way to show what a bar has no room for            |
+| `disabled`  | `boolean`        | Not clickable, dimmed                                                        |
+| `id`        | `string`         | Stable key (falls back to the index)                                         |
+| `class`     | `string`         | Additional classes for this bar                                              |
+| `data`      | `unknown`        | Anything of yours — handed back by `onSelect`                                |
 
 A bar that falls entirely outside the window is **dropped**, not pinned to the
 edge — a hairline at the window's edge reads as "starts today", which is exactly

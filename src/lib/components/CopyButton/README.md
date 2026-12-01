@@ -22,8 +22,8 @@ Everything `Button` accepts (except the toggle/link/spinner extras) plus:
 | `iconCopied`       | `string \| false`                           | check icon         | Copied icon                                                                                     |
 | `iconError`        | `string \| false`                           | × icon             | Error icon                                                                                      |
 | `feedbackDuration` | `number`                                    | `2000`             | How long (ms) the copied/error feedback stays. `0` = until the next click                       |
-| `intentCopied`     | `IntentColorKey \| false`                   | `"success"`        | Button intent while copied. `false` keeps `intent`                                              |
-| `intentError`      | `IntentColorKey \| false`                   | `"destructive"`    | Button intent while in error. `false` keeps `intent`                                            |
+| `intentCopied`     | `IntentKey \| false`                        | `"success"`        | Button intent while copied. `false` keeps `intent`                                              |
+| `intentError`      | `IntentKey \| false`                        | `"destructive"`    | Button intent while in error. `false` keeps `intent`                                            |
 | `onCopied`         | `(text: string) => void`                    | -                  | Fired after a successful copy with the copied text                                              |
 | `onError`          | `(error: unknown) => void`                  | -                  | Fired when the copy failed (clipboard unavailable / denied, getter threw)                       |
 | `onclick`          | `(e: MouseEvent) => void`                   | -                  | Runs before copying; `e.preventDefault()` skips the copy                                        |

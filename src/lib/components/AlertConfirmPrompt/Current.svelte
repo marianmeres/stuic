@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import { twMerge } from "../../utils/tw-merge.js";
 	import Button from "../Button/Button.svelte";
 	import FieldInput from "../Input/FieldInput.svelte";
@@ -37,12 +37,12 @@
 		classButtonCancel?: string;
 		classButtonCustom?: string;
 		classButtonPrimary?: string;
-		intentButtonCancel?: IntentColorKey;
-		intentButtonCustom?: IntentColorKey;
+		intentButtonCancel?: IntentKey;
+		intentButtonCustom?: IntentKey;
 		/** Intent of the primary (OK) button. Defaults to `"primary"`, except for
 		 * `"warn"` confirm/prompt dialogs, which default to `"destructive"`. A dialog
 		 * option of the same name wins over this. */
-		intentButtonPrimary?: IntentColorKey;
+		intentButtonPrimary?: IntentKey;
 		classSpinnerBox?: string;
 		defaultIcons?: Partial<
 			Record<"info" | "success" | "warn" | "error" | "spinner", () => string | undefined>

@@ -343,4 +343,8 @@
 	.stuic-slider[data-intent="destructive"] {
 		--_fill: var(--stuic-color-destructive);
 	}
+	/* info is optional in a theme schema: a theme without it draws info as primary */
+	.stuic-slider[data-intent="info"] {
+		--_fill: var(--stuic-color-info, var(--stuic-color-primary));
+	}
 }

@@ -719,7 +719,7 @@ interface CommonProps {
 
 	export interface Props extends Omit<HTMLButtonAttributes, "children"> {
 		children?: Snippet;
-		intent?: "primary" | "accent" | "destructive" | "warning" | "success";
+		intent?: "primary" | "accent" | "destructive" | "warning" | "success" | "info";
 		variant?: "solid" | "outline" | "ghost" | "soft" | "link";
 		unstyled?: boolean;
 		class?: string;
@@ -1056,8 +1056,8 @@ Click-to-copy button with built-in feedback. It IS a `Button` (same intent/varia
 | `labelError`                        | `THC`                                       | `t("copy_failed")` | Label while in error                                                     |
 | `icon` / `iconCopied` / `iconError` | `string \| false`                           | copy / check / ×   | Icons per state; `icon={false}` = no icons                               |
 | `feedbackDuration`                  | `number`                                    | `2000`             | ms the feedback stays; `0` = until the next click                        |
-| `intentCopied`                      | `IntentColorKey \| false`                   | `"success"`        | Intent while copied; `false` keeps `intent`                              |
-| `intentError`                       | `IntentColorKey \| false`                   | `"destructive"`    | Intent while in error; `false` keeps `intent`                            |
+| `intentCopied`                      | `IntentKey \| false`                        | `"success"`        | Intent while copied; `false` keeps `intent`                              |
+| `intentError`                       | `IntentKey \| false`                        | `"destructive"`    | Intent while in error; `false` keeps `intent`                            |
 | `onCopied`                          | `(text) => void`                            | —                  | After a successful copy                                                  |
 | `onError`                           | `(error) => void`                           | —                  | After a failed copy                                                      |
 | `onclick`                           | `(e) => void`                               | —                  | Runs first; `preventDefault()` skips the copy                            |
@@ -1397,7 +1397,7 @@ Star rating — input and display in one. Input mode is a `role="radiogroup"` of
 | `allowHalf`                                           | `boolean`                 | `false` | Half-symbol values (two hit zones per symbol, arrows step 0.5)                                                                                 |
 | `allowClear`                                          | `boolean`                 | `true`  | Re-click the selected symbol / Delete / Backspace → 0                                                                                          |
 | `readonly`                                            | `boolean`                 | `false` | Display variant (`role="img"`, fractional fill, no input)                                                                                      |
-| `intent`                                              | `IntentColorKey`          | —       | Theme color of the filled symbols (unset = fixed amber `--stuic-rating-icon-color`)                                                            |
+| `intent`                                              | `IntentKey`               | —       | Theme color of the filled symbols (unset = fixed amber `--stuic-rating-icon-color`)                                                            |
 | `icon` / `iconEmpty`                                  | `string`                  | star    | Raw svg/html of the filled / empty symbol (empty defaults to the same icon, muted)                                                             |
 | `name`, `required`, `validate`, `setValidationResult` |                           |         | Form integration — same contract as the `Field*` components; imperative `validate()` / `clearValidation()` / `getValidation()` via `bind:this` |
 | `onchange`                                            | `(value: number) => void` | —       | User-driven value changes                                                                                                                      |
@@ -1583,7 +1583,7 @@ Vertical event list with markers on a rail — activity feeds, audit logs, order
 | `timePosition` | `"inline" \| "opposite"`  | `"inline"` | Time above the title inside the content, or in its own column across the rail |
 | `formatTime`   | `(datetime, item) => THC` | —          | Fallback label for items with `datetime` but no `time`                        |
 
-`item.datetime` (string or `Date`, serialized to ISO) renders the label as `<time datetime>`; without it the label is a `<span>`. `item.intent` (`IntentColorKey`) fills the dot / soft-tints the bubble. `item.href` renders the title as a link.
+`item.datetime` (string or `Date`, serialized to ISO) renders the label as `<time datetime>`; without it the label is a `<span>`. `item.intent` (`IntentKey`) fills the dot / soft-tints the bubble. `item.href` renders the title as a link.
 
 Snippets (all receive `{ item, index }`): `renderMarker` (replaces every marker, `data-marker="custom"`), `renderItem` (replaces the whole content cell), `renderFooter` (per-item area under the description). Class slots: `class`, `classItem`, `classMarker`, `classContent`, `classTime`, `classTitle`, `classDescription`, `classFooter`. Markers are `aria-hidden`.
 

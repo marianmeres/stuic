@@ -22,7 +22,7 @@ default; hearts, flames, anything drawn with `currentColor`). Adjacent but diffe
 | `readonly`            | `boolean`                         | `false`    | Display variant: `role="img"`, no interaction, no hidden input, fractional values rendered as-is                        |
 | `disabled`            | `boolean`                         | `false`    | No interaction; the hidden input is disabled too (nothing submits)                                                      |
 | `size`                | `"sm" \| "md" \| "lg"`            | `"md"`     | Symbol size preset (`--stuic-rating-size` overrides any preset)                                                         |
-| `intent`              | `IntentColorKey`                  | -          | Theme color of the filled symbols; unset = the fixed "star amber" (`--stuic-rating-icon-color`)                         |
+| `intent`              | `IntentKey`                       | -          | Theme color of the filled symbols; unset = the fixed "star amber" (`--stuic-rating-icon-color`)                         |
 | `icon`                | `string`                          | star       | Raw svg/html string of the filled symbol (e.g. an `@marianmeres/icons-fns` result); must draw with `currentColor`       |
 | `iconEmpty`           | `string`                          | = `icon`   | Raw svg/html string of the empty symbol (defaults to the same icon, muted — pass an outline for the outline-empty look) |
 | `label`               | `string`                          | `"Rating"` | Accessible name of the group (via `t("rating")` by default); in `readonly` it prefixes the value announcement           |
@@ -198,7 +198,7 @@ presentation can read it (e.g. a Tailwind `before:w-(--stuic-rating-fill)` bar).
 ## Data Attributes
 
 - `data-size` - `"sm" | "md" | "lg"` (root)
-- `data-intent` - `IntentColorKey` (root, when set)
+- `data-intent` - `IntentKey` (root, when set)
 - `data-readonly` / `data-disabled` - empty attributes (root)
 - `data-hover` - empty attribute (root while a symbol is hovered; and on the hovered symbol wrapper)
 - `data-state` - `"full" | "partial" | "empty"` (symbol wrapper, for the displayed — hovered or actual — value)

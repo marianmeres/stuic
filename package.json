@@ -188,7 +188,7 @@
 		"@marianmeres/clog": "^3.23.1",
 		"@marianmeres/countries": "^1.1.0",
 		"@marianmeres/cron-parser": "^1.0.1",
-		"@marianmeres/design-tokens": "^1.25.0",
+		"@marianmeres/design-tokens": "^1.28.0",
 		"@marianmeres/icons-fns": "^6.0.0",
 		"@marianmeres/item-collection": "^1.4.3",
 		"@marianmeres/paging-store": "^2.1.1",

@@ -4,20 +4,20 @@ A toggle switch component with size variants, semantic intents, keyboard support
 
 ## Props
 
-| Prop       | Type                                                               | Default | Description                                  |
-| ---------- | ------------------------------------------------------------------ | ------- | -------------------------------------------- |
-| `checked`  | `boolean`                                                          | -       | Toggle state (bindable)                      |
-| `size`     | `"sm" \| "md" \| "lg" \| "xl" \| string`                           | `"lg"`  | Switch size                                  |
-| `intent`   | `"primary" \| "accent" \| "success" \| "warning" \| "destructive"` | -       | Semantic color intent                        |
-| `name`     | `string`                                                           | -       | Form field name for hidden checkbox          |
-| `label`    | `string`                                                           | -       | Accessible name (rendered as `aria-label`)   |
-| `required` | `boolean`                                                          | `false` | Mark as required                             |
-| `disabled` | `boolean`                                                          | `false` | Disable toggle                               |
-| `tabindex` | `number`                                                           | `0`     | Tab index                                    |
-| `preHook`  | `(current: boolean) => Promise<false \| any>`                      | -       | Async validation (return `false` to prevent) |
-| `validate` | `boolean \| ValidateOptions`                                       | -       | Enable validation                            |
-| `class`    | `string`                                                           | -       | CSS for switch container                     |
-| `dotClass` | `string`                                                           | -       | CSS for toggle knob                          |
+| Prop       | Type                                                                         | Default | Description                                  |
+| ---------- | ---------------------------------------------------------------------------- | ------- | -------------------------------------------- |
+| `checked`  | `boolean`                                                                    | -       | Toggle state (bindable)                      |
+| `size`     | `"sm" \| "md" \| "lg" \| "xl" \| string`                                     | `"lg"`  | Switch size                                  |
+| `intent`   | `"primary" \| "accent" \| "success" \| "warning" \| "destructive" \| "info"` | -       | Semantic color intent                        |
+| `name`     | `string`                                                                     | -       | Form field name for hidden checkbox          |
+| `label`    | `string`                                                                     | -       | Accessible name (rendered as `aria-label`)   |
+| `required` | `boolean`                                                                    | `false` | Mark as required                             |
+| `disabled` | `boolean`                                                                    | `false` | Disable toggle                               |
+| `tabindex` | `number`                                                                     | `0`     | Tab index                                    |
+| `preHook`  | `(current: boolean) => Promise<false \| any>`                                | -       | Async validation (return `false` to prevent) |
+| `validate` | `boolean \| ValidateOptions`                                                 | -       | Enable validation                            |
+| `class`    | `string`                                                                     | -       | CSS for switch container                     |
+| `dotClass` | `string`                                                                     | -       | CSS for toggle knob                          |
 
 ## Snippets
 

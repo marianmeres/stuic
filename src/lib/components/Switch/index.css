@@ -119,4 +119,9 @@
 	.stuic-switch[data-intent="destructive"] {
 		--_track-checked: var(--stuic-color-destructive);
 	}
+
+	/* info is optional in a theme schema: a theme without it draws info as primary */
+	.stuic-switch[data-intent="info"] {
+		--_track-checked: var(--stuic-color-info, var(--stuic-color-primary));
+	}
 }

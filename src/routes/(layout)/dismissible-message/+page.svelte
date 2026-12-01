@@ -49,7 +49,8 @@
 			class="inline-block! mb-0!"
 			renderSize="sm"
 			options={[
-				{ value: "", label: "No intent or 'info' (default)" },
+				{ value: "", label: "No intent (default)" },
+				{ value: "info", label: "info" },
 				{ value: "success", label: "success" },
 				{ value: "warning", label: "warning" },
 				{ value: "destructive", label: "destructive" },

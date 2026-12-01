@@ -67,6 +67,12 @@
 			bars: [
 				{ from: "2026-09-18", milestone: true, label: "Design freeze" },
 				{ from: "2026-10-15", milestone: true, label: "Go live", intent: "success" },
+				{
+					from: "2026-10-16",
+					to: "2026-10-20",
+					label: "Hypercare (planned)",
+					intent: "info",
+				},
 			],
 		},
 		{

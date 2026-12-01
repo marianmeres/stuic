@@ -47,6 +47,12 @@
 		},
 		{ title: "Rolled back", intent: "warning", time: "12:07" },
 		{ title: "Incident opened", description: "INC-2041", href: "#", time: "12:10" },
+		{
+			title: "Retry scheduled",
+			description: "Tomorrow, 06:00",
+			intent: "info",
+			time: "12:15",
+		},
 	];
 
 	// audit log: machine timestamps + one formatter

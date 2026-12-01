@@ -2,7 +2,7 @@
 	import {
 		Button,
 		FieldInput,
-		type IntentColorKey,
+		type IntentKey,
 		type ButtonVariant,
 		iconPlus,
 		iconMinus,
@@ -29,13 +29,14 @@
 		setTimeout(() => (isLoading = false), 2000);
 	}
 
-	const intents: (IntentColorKey | undefined)[] = [
+	const intents: (IntentKey | undefined)[] = [
 		undefined,
 		"primary",
 		"accent",
 		"destructive",
 		"warning",
 		"success",
+		"info",
 	];
 
 	const variants: ButtonVariant[] = ["solid", "outline", "ghost", "soft", "link"];

@@ -30,6 +30,9 @@
 	<span class="flex items-center gap-1">
 		<Switch intent="destructive" checked label="Intent destructive" /> destructive
 	</span>
+	<span class="flex items-center gap-1">
+		<Switch intent="info" checked label="Intent info" /> info
+	</span>
 </div>
 
 <h3 class="font-semibold mb-2">With icons</h3>

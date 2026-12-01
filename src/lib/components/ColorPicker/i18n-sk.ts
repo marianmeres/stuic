@@ -45,6 +45,7 @@ export const COLOR_PICKER_MESSAGES_SK: ColorPickerMessages = {
 	success: "Úspešná",
 	warning: "Varovná",
 	destructive: "Deštruktívna",
+	info: "Informačná",
 	foreground: "Popredie",
 	muted_foreground: "Tlmené popredie",
 	muted: "Tlmená",

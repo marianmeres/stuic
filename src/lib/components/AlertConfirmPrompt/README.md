@@ -17,9 +17,9 @@ A modern, customizable replacement for native browser `alert()`, `confirm()`, an
 | `classButton`         | `string`                        | -       | CSS for all buttons                                                                                                                              |
 | `classButtonPrimary`  | `string`                        | -       | CSS for OK button                                                                                                                                |
 | `classButtonCancel`   | `string`                        | -       | CSS for Cancel button                                                                                                                            |
-| `intentButtonPrimary` | `IntentColorKey`                | -       | Intent of the OK button; defaults to `"primary"`, or `"destructive"` for `"warn"` confirm/prompt dialogs (a dialog option of the same name wins) |
-| `intentButtonCancel`  | `IntentColorKey`                | -       | Intent of the Cancel button                                                                                                                      |
-| `intentButtonCustom`  | `IntentColorKey`                | -       | Intent of the custom button                                                                                                                      |
+| `intentButtonPrimary` | `IntentKey`                     | -       | Intent of the OK button; defaults to `"primary"`, or `"destructive"` for `"warn"` confirm/prompt dialogs (a dialog option of the same name wins) |
+| `intentButtonCancel`  | `IntentKey`                     | -       | Intent of the Cancel button                                                                                                                      |
+| `intentButtonCustom`  | `IntentKey`                     | -       | Intent of the custom button                                                                                                                      |
 | `defaultIcons`        | `Record<variant, () => string>` | -       | Custom icon functions per variant                                                                                                                |
 
 ## AlertConfirmPromptStack API
@@ -83,7 +83,7 @@ wrappers (`createAlert`, `createConfirm`, `createPrompt`) below; they shift for 
 | `labelCustom`                                                                 | `THC`                                      | Optional third button label                                                                     |
 | `onCustom`                                                                    | `(value) => void`                          | Custom button callback                                                                          |
 | `classButton`, `classButtonPrimary`, `classButtonCancel`, `classButtonCustom` | `string`                                   | Per dialog button classes, merged on top of the same named component props                      |
-| `intentButtonPrimary`, `intentButtonCancel`, `intentButtonCustom`             | `IntentColorKey`                           | Per dialog button intents, overriding the same named component props (and the `"warn"` default) |
+| `intentButtonPrimary`, `intentButtonCancel`, `intentButtonCustom`             | `IntentKey`                                | Per dialog button intents, overriding the same named component props (and the `"warn"` default) |
 
 ## Usage
 

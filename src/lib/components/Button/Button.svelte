@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import type { HTMLButtonAttributes, HTMLAnchorAttributes } from "svelte/elements";
 	import type { Snippet } from "svelte";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 
 	export type ButtonVariant = "solid" | "outline" | "ghost" | "soft" | "link";
 	export type ButtonSize = "sm" | "md" | "lg" | "xl";
@@ -19,7 +19,7 @@
 
 	export interface Props extends Omit<HTMLButtonAttributes, "children"> {
 		/** Color intent (semantic meaning) */
-		intent?: IntentColorKey;
+		intent?: IntentKey;
 		/** Visual variant (how colors are applied) */
 		variant?: ButtonVariant | string;
 		/** Size preset */

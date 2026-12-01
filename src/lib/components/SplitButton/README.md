@@ -20,7 +20,7 @@ Two visual modes:
 | `children`          | `Snippet<[{ checked? }]>`     | -                     | Primary button content (label and/or custom markup)                                                           |
 | `icon`              | `string \| Snippet`           | -                     | Convenience primary icon (SVG string or snippet), rendered before `children`. Icon-only → implies icon button |
 | `onclick`           | `(e: MouseEvent) => void`     | -                     | Primary click handler                                                                                         |
-| `intent`            | `IntentColorKey`              | -                     | Color intent forwarded to the primary button                                                                  |
+| `intent`            | `IntentKey`                   | -                     | Color intent forwarded to the primary button                                                                  |
 | `variant`           | `ButtonVariant`               | `"solid"`             | Visual variant forwarded to the primary button                                                                |
 | `size`              | `ButtonSize`                  | `"md"`                | Size preset forwarded to both segments                                                                        |
 | `iconButton`        | `boolean`                     | auto                  | Icon-only primary. Auto-enabled when `icon` is set without `children`                                         |

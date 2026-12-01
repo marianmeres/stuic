@@ -192,6 +192,9 @@
 	<span class="flex items-center gap-1">
 		<Slider intent="destructive" value={60} size="sm" /> destructive
 	</span>
+	<span class="flex items-center gap-1">
+		<Slider intent="info" value={60} size="sm" /> info
+	</span>
 </div>
 
 <h3 class="font-semibold mb-2">Steps + ticks</h3>

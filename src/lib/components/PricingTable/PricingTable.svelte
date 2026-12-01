@@ -2,7 +2,7 @@
 	import type { HTMLAttributes } from "svelte/elements";
 	import type { Snippet } from "svelte";
 	import type { THC } from "../Thc/Thc.svelte";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type { ButtonVariant } from "../Button/Button.svelte";
 
 	export type BillingPeriod = "monthly" | "annual";
@@ -48,7 +48,7 @@
 		/** CTA button href (renders as anchor) */
 		ctaHref?: string;
 		/** CTA button intent color */
-		ctaIntent?: IntentColorKey;
+		ctaIntent?: IntentKey;
 		/** CTA button variant */
 		ctaVariant?: ButtonVariant;
 		/** Mark this tier as highlighted/recommended */

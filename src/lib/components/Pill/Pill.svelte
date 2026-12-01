@@ -5,7 +5,7 @@
 		HTMLButtonAttributes,
 	} from "svelte/elements";
 	import type { Snippet } from "svelte";
-	import type { IntentColorKey } from "../../utils/design-tokens.js";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type { THC } from "../Thc/Thc.svelte";
 
 	export type PillVariant = "solid" | "outline" | "ghost" | "soft" | "link";
@@ -13,7 +13,7 @@
 
 	export interface Props extends Omit<HTMLAttributes<HTMLElement>, "children"> {
 		/** Color intent (semantic meaning) */
-		intent?: IntentColorKey;
+		intent?: IntentKey;
 		/** Visual variant (how colors are applied) */
 		variant?: PillVariant | string;
 		/** Size preset */

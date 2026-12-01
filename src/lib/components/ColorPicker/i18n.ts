@@ -43,6 +43,7 @@ export const COLOR_PICKER_MESSAGES_EN = {
 	success: "Success",
 	warning: "Warning",
 	destructive: "Destructive",
+	info: "Info",
 	foreground: "Foreground",
 	muted_foreground: "Muted foreground",
 	muted: "Muted",

@@ -250,6 +250,30 @@
 		--_on-tint: var(--stuic-color-surface-success-foreground, var(--_color));
 	}
 
+	/* info is optional in a theme schema: a theme without it draws info as primary */
+	.stuic-button[data-intent="info"] {
+		--_color: var(--stuic-color-info, var(--stuic-color-primary));
+		--_color-hover: var(--stuic-color-info-hover, var(--stuic-color-primary-hover));
+		--_color-active: var(--stuic-color-info-active, var(--stuic-color-primary-active));
+		--_fg: var(--stuic-color-info-foreground, var(--stuic-color-primary-foreground));
+		--_fg-hover: var(
+			--stuic-color-info-foreground-hover,
+			var(--stuic-color-primary-foreground-hover)
+		);
+		--_fg-active: var(
+			--stuic-color-info-foreground-active,
+			var(--stuic-color-primary-foreground-active)
+		);
+		--_tint: var(
+			--stuic-color-surface-info,
+			color-mix(in srgb, var(--_color) 15%, var(--stuic-color-background))
+		);
+		--_on-tint: var(
+			--stuic-color-surface-info-foreground,
+			var(--stuic-color-surface-primary-foreground, var(--_color))
+		);
+	}
+
 	/* ============================================================================
 	   VARIANT STYLES
 	   Each variant determines HOW the color palette is applied.

@@ -1,12 +1,13 @@
 <script lang="ts" module>
 	import type { Snippet } from "svelte";
 	import type { HTMLAttributes } from "svelte/elements";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type {
 		ValidateOptions,
 		ValidationResult,
 	} from "../../actions/validate.svelte.js";
 
-	export type SliderIntent = "primary" | "accent" | "success" | "warning" | "destructive";
+	export type SliderIntent = IntentKey;
 
 	export type SliderOrientation = "horizontal" | "vertical";
 
