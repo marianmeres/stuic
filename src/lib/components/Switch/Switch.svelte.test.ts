@@ -1,5 +1,5 @@
 import { render } from "vitest-browser-svelte";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { expect, test, vi } from "vitest";
 import { createRawSnippet } from "svelte";
 import Switch from "./Switch.svelte";
@@ -113,6 +113,84 @@ test("onclick callback fires once when the track is clicked", async () => {
 	const screen = await render(Switch, { "data-testid": "sw", checked: false, onclick });
 	await screen.getByTestId("sw").click(HIT);
 	expect(onclick).toHaveBeenCalledOnce();
+});
+
+test("preHook answering false vetoes a click", async () => {
+	const preHook = vi.fn(async () => false);
+	const screen = await render(Switch, { "data-testid": "sw", checked: false, preHook });
+	await screen.getByTestId("sw").click(HIT);
+	expect(preHook).toHaveBeenCalledExactlyOnceWith(false);
+	await expect.element(checkbox(screen.container)).not.toBeChecked();
+	await expect.element(screen.getByRole("switch")).not.toBeChecked();
+});
+
+test("Space and Enter toggle the focused switch", async () => {
+	const screen = await render(Switch, { "data-testid": "sw", checked: false });
+	(screen.getByTestId("sw").element() as HTMLElement).focus();
+
+	await userEvent.keyboard(" ");
+	await expect.element(checkbox(screen.container)).toBeChecked();
+	await expect.element(screen.getByRole("switch")).toBeChecked();
+
+	await userEvent.keyboard("{Enter}");
+	await expect.element(checkbox(screen.container)).not.toBeChecked();
+	await expect.element(screen.getByRole("switch")).not.toBeChecked();
+});
+
+test("Space and Enter ask the preHook, which can veto them", async () => {
+	const preHook = vi.fn(async () => false);
+	const screen = await render(Switch, { "data-testid": "sw", checked: false, preHook });
+	(screen.getByTestId("sw").element() as HTMLElement).focus();
+
+	await userEvent.keyboard(" ");
+	expect(preHook).toHaveBeenCalledExactlyOnceWith(false);
+	await userEvent.keyboard("{Enter}");
+	expect(preHook).toHaveBeenCalledTimes(2);
+
+	await expect.element(checkbox(screen.container)).not.toBeChecked();
+	await expect.element(screen.getByRole("switch")).not.toBeChecked();
+});
+
+test("a preHook that allows it lets the key toggle, after it answers", async () => {
+	let allow!: (v: boolean) => void;
+	const preHook = vi.fn(() => new Promise<boolean>((r) => (allow = r)));
+	const screen = await render(Switch, { "data-testid": "sw", checked: false, preHook });
+	(screen.getByTestId("sw").element() as HTMLElement).focus();
+
+	await userEvent.keyboard(" ");
+	expect(preHook).toHaveBeenCalledExactlyOnceWith(false);
+	// still pending: nothing moved yet
+	await expect.element(screen.getByRole("switch")).not.toBeChecked();
+
+	allow(true);
+	await expect.element(checkbox(screen.container)).toBeChecked();
+	await expect.element(screen.getByRole("switch")).toBeChecked();
+});
+
+test("Space keeps the page from scrolling; a held key toggles once", async () => {
+	const preHook = vi.fn(async () => true);
+	const screen = await render(Switch, { "data-testid": "sw", checked: false, preHook });
+	const sw = screen.getByTestId("sw").element() as HTMLElement;
+	const press = (repeat: boolean) => {
+		const e = new KeyboardEvent("keydown", {
+			code: "Space",
+			key: " ",
+			repeat,
+			bubbles: true,
+			cancelable: true,
+		});
+		sw.dispatchEvent(e);
+		return e;
+	};
+
+	expect(press(false).defaultPrevented).toBe(true);
+	await expect.element(screen.getByRole("switch")).toBeChecked();
+
+	// auto-repeats: still no scroll, but neither the preHook nor a toggle
+	expect(press(true).defaultPrevented).toBe(true);
+	expect(press(true).defaultPrevented).toBe(true);
+	await expect.element(screen.getByRole("switch")).toBeChecked();
+	expect(preHook).toHaveBeenCalledOnce();
 });
 
 test("disabled marks the input disabled and sets data-disabled + aria-disabled", async () => {

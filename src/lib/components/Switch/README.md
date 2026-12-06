@@ -92,6 +92,9 @@ A toggle switch component with size variants, semantic intents, keyboard support
 <Switch bind:checked={premium} preHook={checkPremium} />
 ```
 
+`preHook` runs before every toggle, from a click and from the keyboard alike, and gets the
+current state. Answering `false` leaves the switch as it is.
+
 ### In a Form
 
 ```svelte
@@ -142,6 +145,9 @@ A toggle switch component with size variants, semantic intents, keyboard support
 
 - **Space**: Toggle switch
 - **Enter**: Toggle switch
+
+Both go through `preHook` like a click. A held key toggles once (auto-repeats are ignored), and
+Space does not scroll the page.
 
 ## Accessibility
 

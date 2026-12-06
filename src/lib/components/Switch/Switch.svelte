@@ -97,6 +97,16 @@
 		wrap.focus();
 	}
 
+	/** The one guarded toggle, for the pointer and the keyboard alike. */
+	async function toggle(): Promise<boolean> {
+		if (disabled) return false;
+		if (typeof preHook === "function" && (await preHook(checked ?? false)) === false) {
+			return false;
+		}
+		change();
+		return true;
+	}
+
 	//
 	let _doValidate: (() => void) | undefined = $state();
 	// Local copy of the last validation result so getValidation() works even
@@ -158,18 +168,15 @@
 	tabindex={disabled ? -1 : tabindex}
 	onkeydown={(e: KeyboardEvent) => {
 		if (!disabled && !e.metaKey && ["Space", "Enter"].includes(e.code)) {
-			change();
+			// Space would scroll the page
+			e.preventDefault();
+			// a held key toggles once: an auto-repeat would ask the preHook again and again
+			if (!e.repeat) toggle();
 		}
 	}}
 	onclick={async (e) => {
 		e.preventDefault();
-		if (disabled) return false;
-
-		if (typeof preHook === "function" && (await preHook(checked ?? false)) === false) {
-			return false;
-		}
-
-		change();
+		if (!(await toggle())) return false;
 
 		await tick();
 
