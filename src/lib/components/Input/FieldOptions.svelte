@@ -242,8 +242,12 @@
 	let liveAnnouncement = $state("");
 	// the arrange list scroller (for focus management)
 	let arrangeListBox: HTMLDivElement | undefined = $state();
-	// hydrate-once tracker (ordered mode): the `value` we last loaded the selection from
+	// hydrate tracker: whether the selection is loaded for this open, and from which `value`
+	// (two variables, because an unset `value` is `undefined` as well)
+	let isHydrated = false;
 	let hydratedValue: string | undefined = undefined;
+	// armed by the hydration on open, spent by the first fetch that lands after it
+	let activateOnFetch = false;
 	// keep arrange state clean if the feature gets disabled at runtime (e.g. cardinality -> 1)
 	$effect(() => {
 		if (!canArrange && arrangeMode) arrangeMode = false;
@@ -348,7 +352,45 @@
 	// add_new dance...
 	let addNewBtn: HTMLButtonElement | undefined = $state();
 	let isAddNewBtnActive = $state(false);
-	let touch = $state(new Date());
+
+	// Make the first selected option the active one, so it scrolls into view and takes the
+	// focus. A no-op while that option is not among the loaded options.
+	function _activateFirstSelected() {
+		if (!_selectedColl.size) return;
+		waitForNextRepaint().then(() => {
+			if (!isUnmounted) _optionsColl.setActive(_selectedColl.items[0]);
+		});
+	}
+
+	function _hydrateSelectedFromValue(v: string) {
+		_selectedColl.clear().addMany(maybeJsonParse(v) as Item[]);
+		_activateFirstSelected();
+	}
+
+	// Load the selection from `value` on open, and again only when `value` changes from
+	// outside while open. Deliberately NOT when a fetch lands: a pick that is not submitted
+	// yet (and, with `ordered`, a manual reorder) lives in the selection only, so reloading
+	// it then would silently reset it on the next keystroke.
+	//
+	// This effect has to stay above the fetch watcher below: on open both run, in this
+	// order, and the fetch passes the selection on to `getOptions` as `current`.
+	$effect(() => {
+		const visible = modalDialog.visibility().visible;
+		const v = value;
+		if (!visible) {
+			isHydrated = false;
+			activateOnFetch = false;
+			return;
+		}
+		if (isHydrated && hydratedValue === v) return;
+		// on open the options are still loading, so the fetch does the activation
+		if (!isHydrated) activateOnFetch = true;
+		isHydrated = true;
+		hydratedValue = v;
+		// ordered: unset the sortFn before addMany, so the saved order survives the load
+		if (canArrange) _selectedColl.configure({ sortFn: null as any }, false);
+		_hydrateSelectedFromValue(v);
+	});
 
 	// suggest options as a typeahead feature
 	const debounced = new Debounced(() => innerValue, 150);
@@ -371,8 +413,12 @@
 					// always update the existing with recent server data
 					_selectedColl.patchMany(found);
 
-					// update signal...
-					touch = new Date();
+					// the first options since open are in: show where the selection is, unless
+					// the user is typing already (the activation moves the focus to that option)
+					if (activateOnFetch) {
+						activateOnFetch = false;
+						if (!innerValue) _activateFirstSelected();
+					}
 				})
 				.catch((e) => {
 					console.error(e);
@@ -381,38 +427,6 @@
 				.finally(() => (isFetching = false));
 		}
 	);
-
-	function _hydrateSelectedFromValue(v: string) {
-		_selectedColl.clear().addMany(maybeJsonParse(v) as Item[]);
-		// IMPORTANT: focus first selected so it scrolls into view on open
-		if (_selectedColl.size) {
-			waitForNextRepaint().then(() => {
-				if (!isUnmounted) _optionsColl.setActive(_selectedColl.items[0]);
-			});
-		}
-	}
-
-	$effect(() => {
-		const visible = modalDialog.visibility().visible;
-		if (canArrange) {
-			// ORDERED MODE: hydrate the selection from `value` ONLY on open / external value
-			// change — deliberately NOT on every fetch (`touch`), otherwise a manual reorder
-			// (or any not-yet-submitted pick) would be silently reset on the next keystroke.
-			const v = value;
-			if (!visible) {
-				hydratedValue = undefined;
-				return;
-			}
-			if (hydratedValue === v) return;
-			hydratedValue = v;
-			// ensure the sortFn is unset before addMany, so the saved order survives the load
-			_selectedColl.configure({ sortFn: null as any }, false);
-			_hydrateSelectedFromValue(v);
-		} else {
-			// DEFAULT MODE: unchanged behavior (re-sync to `value` whenever visible & touched)
-			if (visible && touch) _hydrateSelectedFromValue(value);
-		}
-	});
 
 	// scroll the active option into view
 	$effect(() => {

@@ -1,5 +1,6 @@
 import { render } from "vitest-browser-svelte";
 import { expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import FieldOptions from "./FieldOptions.svelte";
 
 // FieldOptions is a modal-based multi/single-select. The opt-in `ordered` prop adds a
@@ -282,34 +283,181 @@ test("a reorder is announced via the aria-live region", async () => {
 	await expect.poll(() => live?.textContent?.trim()).toBe("Moved Apple down");
 });
 
-test("ordered: in-progress picks survive a re-search (rehydrate gating)", async () => {
-	// This guards the core fix: in ordered mode the selection is hydrated only on open,
-	// NOT on every typeahead fetch — otherwise a pick (and any manual order) would be
-	// reset to the last-submitted value on the next keystroke.
+const settle = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+
+// --- hydration: the selection loads from `value` on open, never because a fetch landed ---
+// Picks made in the open modal (and, with `ordered`, their manual order) live in the
+// selection only: `value` is written on Submit. So a typeahead fetch must not reload the
+// selection from `value`. What the first fetch after open does do is activate the first
+// selected option, because the options are not loaded yet when the selection is.
+//
+// An assertion here has to wait for the fetch to land (150 ms debounce + the server): one
+// made right after `fill()` passes before the search has even started.
+
+// a server that filters by the query, so "the option list changed" proves the fetch landed
+function searchOptions(q: string) {
+	const found = OPTIONS.filter((o) => o.id.toLowerCase().includes(q.toLowerCase()));
+	return Promise.resolve({ found });
+}
+
+// a server slower than a frame, like a real one (ignores the query)
+const slowOptions = (ms: number) => () =>
+	new Promise<{ found: typeof OPTIONS }>((r) =>
+		setTimeout(() => r({ found: OPTIONS }), ms)
+	);
+
+const submittedIds = (onChange: ReturnType<typeof vi.fn>) =>
+	JSON.parse(onChange.mock.calls.at(-1)?.[0] as string).map((x: { id: string }) => x.id);
+
+test.each([false, true])(
+	"a pick made before a search is still selected and submitted (ordered: %s)",
+	async (ordered) => {
+		const onChange = vi.fn();
+		const screen = await render(FieldOptions, {
+			name: "opts",
+			value: "[]",
+			cardinality: -1,
+			ordered,
+			getOptions: searchOptions,
+			onChange,
+		});
+		await open(screen);
+		await screen.getByRole("checkbox", { name: "Apple" }).click();
+
+		// the search has landed once Banana is the only option left
+		await screen.getByRole("textbox").fill("ban");
+		await expect
+			.element(screen.getByRole("checkbox", { name: "Apple" }))
+			.not.toBeInTheDocument();
+		await screen.getByRole("checkbox", { name: "Banana" }).click();
+		await screen.getByRole("button", { name: "Submit" }).click();
+
+		await expect.poll(() => onChange.mock.calls.length).toBe(1);
+		expect(submittedIds(onChange)).toEqual(["Apple", "Banana"]);
+	}
+);
+
+test("allowUnknown: an added value survives the searches that follow it", async () => {
+	const onChange = vi.fn();
+	const getOptions = vi.fn(searchOptions);
 	const screen = await render(FieldOptions, {
 		name: "opts",
 		value: "[]",
+		cardinality: 20,
+		allowUnknown: true,
+		getOptions,
+		onChange,
+	});
+	const queries = () => getOptions.mock.calls.map((c) => c[0]);
+	await open(screen);
+	const input = screen.getByRole("textbox");
+
+	// Add right away, inside the debounce: the search this typing starts lands after it
+	await input.fill("reserve");
+	await screen.getByRole("button", { name: 'Add "reserve"' }).click();
+	await expect.poll(queries).toContain("reserve");
+	await settle();
+	await expect.element(screen.getByText("1 of max 20 selected")).toBeInTheDocument();
+
+	// a second value: its search must not drop the first
+	await input.fill("vintage");
+	await expect.poll(queries).toContain("vintage");
+	await settle();
+	await screen.getByRole("button", { name: 'Add "vintage"' }).click();
+	await screen.getByRole("button", { name: "Submit" }).click();
+
+	await expect.poll(() => onChange.mock.calls.length).toBe(1);
+	expect(submittedIds(onChange)).toEqual(["reserve", "vintage"]);
+});
+
+test.each([false, true])(
+	"the first selected option is focused once a slow first fetch lands (ordered: %s)",
+	async (ordered) => {
+		// the options are not there yet when the selection loads on open, so the
+		// activation has to wait for the fetch that brings them
+		const screen = await render(FieldOptions, {
+			name: "opts",
+			value: seeded(["Cherry"]),
+			cardinality: -1,
+			ordered,
+			getOptions: slowOptions(80),
+		});
+		await open(screen);
+		await expect.element(screen.getByRole("checkbox", { name: "Cherry" })).toHaveFocus();
+	}
+);
+
+test("typing before the first fetch lands keeps the focus in the search input", async () => {
+	const screen = await render(FieldOptions, {
+		name: "opts",
+		value: seeded(["Apple"]),
 		cardinality: -1,
-		ordered: true,
+		getOptions: slowOptions(80),
+	});
+	await open(screen);
+	const input = screen.getByRole("textbox");
+	await input.fill("a");
+
+	// the options are in (and a frame has passed): no jump to the selected option
+	await expect
+		.element(screen.getByRole("checkbox", { name: "Apple" }))
+		.toBeInTheDocument();
+	await settle(100);
+	await expect.element(input).toHaveFocus();
+});
+
+test("abandoned picks are gone on reopen, with an undefined value too", async () => {
+	const screen = await render(FieldOptions, {
+		name: "opts",
+		value: undefined as unknown as string,
+		cardinality: -1,
 		getOptions,
 	});
 	await open(screen);
-	// pick Apple from the (server-loaded) options list
 	await screen.getByRole("checkbox", { name: "Apple" }).click();
 	await expect
 		.element(screen.getByRole("checkbox", { name: "Apple" }))
 		.toHaveAttribute("aria-checked", "true");
 
-	// type to trigger a refetch (debounced) — Apple must remain selected
-	await screen.getByRole("textbox").fill("a");
+	// close without submitting
+	await userEvent.keyboard("{Escape}");
+	await expect.poll(() => screen.container.querySelector("dialog")).toBeNull();
+
+	await open(screen);
 	await expect
-		.poll(() =>
-			screen
-				.getByRole("checkbox", { name: "Apple" })
-				.element()
-				.getAttribute("aria-checked")
-		)
-		.toBe("true");
+		.element(screen.getByRole("checkbox", { name: "Apple" }))
+		.toHaveAttribute("aria-checked", "false");
+});
+
+test("getOptions gets the loaded selection as `current`, on the first fetch too", async () => {
+	// consumers merge `current` into what they return, so that the selection is always
+	// listed: the fetch started by an open has to see the selection that open loads
+	const seen: string[][] = [];
+	const getOptions = (_q: string, current: Record<string, unknown>[]) => {
+		seen.push(current.map((x) => `${x.id}`));
+		return Promise.resolve({ found: OPTIONS });
+	};
+	const screen = await render(FieldOptions, {
+		name: "opts",
+		value: seeded(["Apple"]),
+		cardinality: -1,
+		getOptions,
+	});
+	await open(screen);
+	await screen.getByRole("checkbox", { name: "Banana" }).click();
+	await expect
+		.element(screen.getByRole("checkbox", { name: "Banana" }))
+		.toHaveAttribute("aria-checked", "true");
+
+	// abandon the Banana pick: the next open must not pass it on
+	await userEvent.keyboard("{Escape}");
+	await expect.poll(() => screen.container.querySelector("dialog")).toBeNull();
+	await open(screen);
+	await expect
+		.element(screen.getByRole("checkbox", { name: "Banana" }))
+		.toHaveAttribute("aria-checked", "false");
+
+	expect(seen).toEqual([["Apple"], ["Apple"]]);
 });
 
 // --- `chips` display mode ---
@@ -317,8 +465,6 @@ test("ordered: in-progress picks survive a re-search (rehydrate gating)", async 
 // button each) plus a trailing "Choose..." button that opens the same modal. Removing a
 // chip edits `value` directly (no modal), fires onChange and dispatches `change` on the
 // hidden input so validation re-runs.
-
-const settle = () => new Promise((r) => setTimeout(r, 50));
 
 function chipLabels(container: HTMLElement): string[] {
 	return [...container.querySelectorAll(".stuic-pill")].map(

@@ -558,6 +558,13 @@ A modal-based multi-select/single-select component with search functionality, ty
 />
 ```
 
+The modal works on its own copy of the selection. It is loaded from `value` when the modal
+opens (and again if `value` changes from outside while it is open), and only **Submit**
+writes it back, so searching never resets what was picked in the meantime. Every
+`getOptions` call gets that copy as `current`, the one made on open included, so it can
+keep the selected items in the list it returns. A selected item that a search returns is
+refreshed with the server's data, and that is the shape `value` gets on Submit.
+
 ### Ordering the selection (`ordered`)
 
 By default the selected items are serialized to `value` in alphabetical order. For
