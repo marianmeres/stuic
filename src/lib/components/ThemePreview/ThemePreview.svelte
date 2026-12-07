@@ -1,6 +1,7 @@
 <script lang="ts" module>
 	import type { Snippet } from "svelte";
 	import type { HTMLAttributes } from "svelte/elements";
+	import type { IntentKey } from "../../utils/design-tokens.js";
 
 	export interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
 		/** Show section labels */
@@ -11,6 +12,20 @@
 		showAllVariants?: boolean;
 		/** Show input examples */
 		showInputs?: boolean;
+		/**
+		 * Only the token sections: no mock page around them (the header, the sidebar
+		 * and the footer are not rendered, snippets included) and no frame of its own
+		 * (border, radius, paddings, min-height, clipping). For a preview that sits in
+		 * a box you already have. The background stays, the sections are drawn on it.
+		 */
+		bare?: boolean;
+		/**
+		 * Which intents get a box in "Highlighted Content", in this order. Default: all
+		 * six. `[]` drops the section. "Other intents" shows the same surface tokens
+		 * for destructive / warning / success / info, so a short preview can leave
+		 * those four out.
+		 */
+		highlightIntents?: readonly IntentKey[];
 		/** Additional CSS classes */
 		class?: string;
 		/** Bindable element reference */
@@ -40,6 +55,35 @@
 
 	/** Button variants to demonstrate */
 	export const BUTTON_VARIANTS = ["solid", "soft", "outline", "ghost", "link"] as const;
+
+	/** The "Highlighted Content" boxes, one per intent, in their default order */
+	const HIGHLIGHTS: Record<IntentKey, { title: string; text: string }> = {
+		primary: {
+			title: "Primary Highlight",
+			text: "This box uses primary intent colors for important content.",
+		},
+		accent: {
+			title: "Accent Highlight",
+			text: "This box uses accent colors to draw attention.",
+		},
+		destructive: {
+			title: "Destructive Highlight",
+			text: "This box uses destructive intent colors for error or danger content.",
+		},
+		warning: {
+			title: "Warning Highlight",
+			text: "This box uses warning intent colors for cautionary content.",
+		},
+		success: {
+			title: "Success Highlight",
+			text: "This box uses success intent colors for positive feedback.",
+		},
+		info: {
+			title: "Info Highlight",
+			text: "This box uses info intent colors for neutral information.",
+		},
+	};
+	const HIGHLIGHT_INTENTS = Object.keys(HIGHLIGHTS) as IntentKey[];
 </script>
 
 <script lang="ts">
@@ -64,6 +108,8 @@
 		compact = false,
 		showAllVariants = true,
 		showInputs = true,
+		bare = false,
+		highlightIntents = HIGHLIGHT_INTENTS,
 		class: classProp,
 		el = $bindable(),
 		header,
@@ -74,7 +120,12 @@
 		...rest
 	}: Props = $props();
 
-	let spacing = $derived(compact ? "gap-2 p-2" : "gap-4 p-4");
+	// the root's padding and gap frame the mock page; bare has neither
+	let spacing = $derived(bare ? "" : compact ? "gap-2 p-2" : "gap-4 p-4");
+	// each intent once (the boxes are keyed by it), and only those there is a box for
+	let highlights = $derived(
+		[...new Set(highlightIntents)].filter((intent) => intent in HIGHLIGHTS)
+	);
 
 	const alert = (intent?: string) => {
 		acp?.alert(intent);
@@ -108,36 +159,45 @@
 	let dismissibleIntent = $state<DismissibleMessageIntent | undefined>();
 </script>
 
-<div bind:this={el} class={twMerge("stuic-theme-preview", spacing, classProp)} {...rest}>
+<div
+	bind:this={el}
+	class={twMerge("stuic-theme-preview", spacing, classProp)}
+	data-bare={bare ? "" : undefined}
+	{...rest}
+>
 	<!-- HEADER -->
-	<header class="stuic-theme-preview-header">
-		{#if header}
-			{@render header()}
-		{:else}
-			<div class="header-content">
-				<h1 class="header-title">Theme Preview</h1>
-				<p class="header-subtitle">Design tokens in action</p>
-			</div>
-		{/if}
-	</header>
+	{#if !bare}
+		<header class="stuic-theme-preview-header">
+			{#if header}
+				{@render header()}
+			{:else}
+				<div class="header-content">
+					<h1 class="header-title">Theme Preview</h1>
+					<p class="header-subtitle">Design tokens in action</p>
+				</div>
+			{/if}
+		</header>
+	{/if}
 
 	<!-- BODY: Sidebar + Main -->
 	<div class="stuic-theme-preview-body">
 		<!-- SIDEBAR -->
-		<aside class="stuic-theme-preview-sidebar">
-			{#if sidebar}
-				{@render sidebar()}
-			{:else}
-				<Nav
-					groups={navGroups}
-					activeId={activeNavId}
-					onSelect={(item) => (activeNavId = item.id)}
-				/>
-				<div class="sidebar-footer">
-					<span class="muted-text">v1.0.0</span>
-				</div>
-			{/if}
-		</aside>
+		{#if !bare}
+			<aside class="stuic-theme-preview-sidebar">
+				{#if sidebar}
+					{@render sidebar()}
+				{:else}
+					<Nav
+						groups={navGroups}
+						activeId={activeNavId}
+						onSelect={(item) => (activeNavId = item.id)}
+					/>
+					<div class="sidebar-footer">
+						<span class="muted-text">v1.0.0</span>
+					</div>
+				{/if}
+			</aside>
+		{/if}
 
 		<!-- MAIN CONTENT -->
 		<main class="stuic-theme-preview-main">
@@ -151,41 +211,20 @@
 			/>
 
 			<!-- HIGHLIGHT BOXES -->
-			<section class="preview-section">
-				{#if showLabels}
-					<h2 class="section-label">Highlighted Content</h2>
-				{/if}
+			{#if highlights.length}
+				<section class="preview-section">
+					{#if showLabels}
+						<h2 class="section-label">Highlighted Content</h2>
+					{/if}
 
-				<div class="highlight-box primary">
-					<strong>Primary Highlight</strong>
-					<p>This box uses primary intent colors for important content.</p>
-				</div>
-
-				<div class="highlight-box accent">
-					<strong>Accent Highlight</strong>
-					<p>This box uses accent colors to draw attention.</p>
-				</div>
-
-				<div class="highlight-box destructive">
-					<strong>Destructive Highlight</strong>
-					<p>This box uses destructive intent colors for error or danger content.</p>
-				</div>
-
-				<div class="highlight-box warning">
-					<strong>Warning Highlight</strong>
-					<p>This box uses warning intent colors for cautionary content.</p>
-				</div>
-
-				<div class="highlight-box success">
-					<strong>Success Highlight</strong>
-					<p>This box uses success intent colors for positive feedback.</p>
-				</div>
-
-				<div class="highlight-box info">
-					<strong>Info Highlight</strong>
-					<p>This box uses info intent colors for neutral information.</p>
-				</div>
-			</section>
+					{#each highlights as intent (intent)}
+						<div class="highlight-box {intent}">
+							<strong>{HIGHLIGHTS[intent].title}</strong>
+							<p>{HIGHLIGHTS[intent].text}</p>
+						</div>
+					{/each}
+				</section>
+			{/if}
 
 			<!-- INTENT BUTTONS -->
 			<section class="preview-section">
@@ -380,7 +419,7 @@
 					</div>
 
 					<!-- Code hint -->
-					<p class="text-xs text-(--stuic-color-muted-foreground)">
+					<p class="text-sm text-(--stuic-color-muted-foreground)">
 						Using: <code class="bg-(--stuic-color-muted) px-1 rounded">
 							bg-(--stuic-color-primary)
 						</code> syntax
@@ -391,15 +430,17 @@
 	</div>
 
 	<!-- FOOTER -->
-	<footer class="stuic-theme-preview-footer">
-		{#if footer}
-			{@render footer()}
-		{:else}
-			<div class="footer-content">
-				<span class="muted-text">Theme tokens demonstration</span>
-				<span class="footer-divider">|</span>
-				<span class="foreground-text">stuic</span>
-			</div>
-		{/if}
-	</footer>
+	{#if !bare}
+		<footer class="stuic-theme-preview-footer">
+			{#if footer}
+				{@render footer()}
+			{:else}
+				<div class="footer-content">
+					<span class="muted-text">Theme tokens demonstration</span>
+					<span class="footer-divider">|</span>
+					<span class="foreground-text">stuic</span>
+				</div>
+			{/if}
+		</footer>
+	{/if}
 </div>

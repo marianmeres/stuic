@@ -1399,7 +1399,17 @@ Phone-shaped bezel around a screenshot (`src`) or any content (`children`). Bloc
 
 #### `ThemePreview`
 
-Theme color swatch preview.
+Theme token showcase, drawn as a mock page (header, sidebar, footer) around the token sections.
+
+| Prop               | Type          | Default | Description                                                                 |
+| ------------------ | ------------- | ------- | --------------------------------------------------------------------------- |
+| `bare`             | `boolean`     | `false` | Only the token sections: no header / sidebar / footer, no border or padding |
+| `highlightIntents` | `IntentKey[]` | all six | Which intents get a "Highlighted Content" box, in order; `[]` drops it      |
+| `showLabels`       | `boolean`     | `true`  | Section labels                                                              |
+| `showInputs`       | `boolean`     | `true`  | Input examples                                                              |
+| `compact`          | `boolean`     | `false` | Reduced spacing around the mock page                                        |
+
+Snippets `header`, `sidebar`, `footer` replace those parts (not rendered when `bare`).
 
 ---
 

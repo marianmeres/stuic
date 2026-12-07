@@ -21,6 +21,30 @@ A comprehensive theme preview component that serves two purposes:
 <ThemePreview compact showLabels={false} />
 ```
 
+### Tokens Only (`bare`)
+
+By default the tokens sit in a mock page: a header, a sidebar, a footer, and a bordered,
+padded frame around them. Inside a box you already have (a settings panel, a theme
+editor) that is a page within a page. `bare` renders the token sections alone:
+
+```svelte
+<div class="rounded-lg border p-4">
+	<ThemePreview bare highlightIntents={["primary", "accent"]} />
+</div>
+```
+
+- the header, the sidebar and the footer are not rendered, and neither are their snippets;
+- the root has no border, radius, padding, `min-height` or clipping, and the main area
+  no padding and no scroll of its own, so it flows in your box and a focus ring at its
+  edge is not cut off;
+- the background and the text color stay, because the sections are only a truthful
+  preview on the theme's own background.
+
+`highlightIntents` picks the "Highlighted Content" boxes and their order (default: all
+six). "Other intents" draws the same `surface-{intent}` tokens for destructive, warning,
+success and info, so a short preview can keep just `["primary", "accent"]`; `[]` drops
+the section.
+
 ### Custom Sections
 
 ```svelte
@@ -37,17 +61,19 @@ A comprehensive theme preview component that serves two purposes:
 
 ## Props
 
-| Prop              | Type             | Default | Description                |
-| ----------------- | ---------------- | ------- | -------------------------- |
-| `showLabels`      | `boolean`        | `true`  | Show section labels        |
-| `compact`         | `boolean`        | `false` | Reduced spacing            |
-| `showAllVariants` | `boolean`        | `true`  | Show all button variants   |
-| `showInputs`      | `boolean`        | `true`  | Show input examples        |
-| `class`           | `string`         | -       | Additional CSS classes     |
-| `el`              | `HTMLDivElement` | -       | Bindable element reference |
-| `header`          | `Snippet`        | -       | Custom header content      |
-| `sidebar`         | `Snippet`        | -       | Custom sidebar content     |
-| `footer`          | `Snippet`        | -       | Custom footer content      |
+| Prop               | Type             | Default | Description                           |
+| ------------------ | ---------------- | ------- | ------------------------------------- |
+| `showLabels`       | `boolean`        | `true`  | Show section labels                   |
+| `compact`          | `boolean`        | `false` | Reduced spacing                       |
+| `showAllVariants`  | `boolean`        | `true`  | Show all button variants              |
+| `showInputs`       | `boolean`        | `true`  | Show input examples                   |
+| `bare`             | `boolean`        | `false` | Only the token sections, no mock page |
+| `highlightIntents` | `IntentKey[]`    | all six | Intents that get a highlight box      |
+| `class`            | `string`         | -       | Additional CSS classes                |
+| `el`               | `HTMLDivElement` | -       | Bindable element reference            |
+| `header`           | `Snippet`        | -       | Custom header content                 |
+| `sidebar`          | `Snippet`        | -       | Custom sidebar content                |
+| `footer`           | `Snippet`        | -       | Custom footer content                 |
 
 ## Component Tokens
 

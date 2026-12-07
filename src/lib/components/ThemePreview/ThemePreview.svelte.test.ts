@@ -3,6 +3,8 @@ import { page } from "vitest/browser";
 import { expect, test, beforeEach } from "vitest";
 import { createRawSnippet } from "svelte";
 import ThemePreview from "./ThemePreview.svelte";
+// the bare test at the bottom asserts the frame is really gone, which takes the stylesheet
+import "./index.css";
 
 // ThemePreview is a heavy presentational design-token showcase (it mounts Nav,
 // Buttons, Switches, FieldInput, FieldCheckbox, DismissibleMessage). The
@@ -122,4 +124,94 @@ test("sidebar snippet REPLACES the default sidebar (its v1.0.0 footer is gone)",
 	await expect.element(screen.getByText("Custom Sidebar")).toBeInTheDocument();
 	// Default sidebar renders a "v1.0.0" footer span — the override removes it.
 	await expect.element(screen.getByText("v1.0.0")).not.toBeInTheDocument();
+});
+
+// ---- highlightIntents -------------------------------------------------------
+
+const highlightBoxes = (c: HTMLElement) =>
+	[...c.querySelectorAll<HTMLElement>(".highlight-box")].map((b) =>
+		b.className.replace("highlight-box", "").trim()
+	);
+
+test("highlightIntents defaults to a box for every intent, in the fixed order", async () => {
+	const { container } = await render(ThemePreview);
+	await expect.element(rootLocator(container)).toBeInTheDocument();
+	expect(highlightBoxes(container)).toEqual([
+		"primary",
+		"accent",
+		"destructive",
+		"warning",
+		"success",
+		"info",
+	]);
+});
+
+test("highlightIntents picks the boxes and their order; [] drops the section", async () => {
+	const some = await render(ThemePreview, { highlightIntents: ["accent", "primary"] });
+	await expect.element(rootLocator(some.container)).toBeInTheDocument();
+	expect(highlightBoxes(some.container)).toEqual(["accent", "primary"]);
+	expect(some.container.textContent).toContain("Highlighted Content");
+	// "Other intents" still shows the four that were left out
+	expect(some.container.textContent).toContain("Other intents");
+
+	const none = await render(ThemePreview, { highlightIntents: [] });
+	await expect.element(rootLocator(none.container)).toBeInTheDocument();
+	expect(highlightBoxes(none.container)).toEqual([]);
+	expect(none.container.textContent).not.toContain("Highlighted Content");
+});
+
+// ---- bare -------------------------------------------------------------------
+
+test("bare renders the token sections alone: no header, sidebar or footer, snippets included", async () => {
+	const { container } = await render(ThemePreview, {
+		bare: true,
+		header: text("Custom Header"),
+		sidebar: text("Custom Sidebar"),
+		footer: text("Custom Footer"),
+	});
+	const root = rootLocator(container);
+	await expect.element(root).toHaveAttribute("data-bare", "");
+	expect(container.querySelector(".stuic-theme-preview-header")).toBeNull();
+	expect(container.querySelector(".stuic-theme-preview-sidebar")).toBeNull();
+	expect(container.querySelector(".stuic-theme-preview-footer")).toBeNull();
+	for (const gone of ["Custom Header", "Custom Sidebar", "Custom Footer", "Dashboard"]) {
+		expect(container.textContent).not.toContain(gone);
+	}
+	// the sections are all still there
+	expect(container.querySelector(".stuic-theme-preview-main")).not.toBeNull();
+	expect(container.querySelectorAll(".section-label").length).toBeGreaterThan(5);
+	// and the root's own spacing utilities are not emitted, compact or not
+	await expect.element(root).not.toHaveClass("p-4");
+	await expect.element(root).not.toHaveClass("p-2");
+});
+
+test("bare drops the frame: no border, padding, min-height or clipping of its own", async () => {
+	// No theme is loaded here, and a border whose color token is missing computes
+	// to none: give the token a value so that "no border" below means something.
+	const withBorderToken = (c: HTMLElement) =>
+		c.style.setProperty("--stuic-color-border", "red");
+
+	const framed = await render(ThemePreview);
+	withBorderToken(framed.container);
+	const framedRoot = framed.container.querySelector<HTMLElement>(".stuic-theme-preview")!;
+	// the stylesheet is loaded: the default root is the 400px, clipped, bordered box
+	expect(getComputedStyle(framedRoot).minHeight).toBe("400px");
+	expect(getComputedStyle(framedRoot).overflow).toBe("hidden");
+	expect(getComputedStyle(framedRoot).borderTopWidth).toBe("1px");
+
+	const bare = await render(ThemePreview, { bare: true });
+	withBorderToken(bare.container);
+	const root = bare.container.querySelector<HTMLElement>(".stuic-theme-preview")!;
+	const main = bare.container.querySelector<HTMLElement>(".stuic-theme-preview-main")!;
+	const rootStyle = getComputedStyle(root);
+	expect(rootStyle.minHeight).toBe("0px");
+	expect(rootStyle.overflow).toBe("visible");
+	expect(rootStyle.borderTopWidth).toBe("0px");
+	const mainStyle = getComputedStyle(main);
+	expect(mainStyle.paddingTop).toBe("0px");
+	expect(mainStyle.paddingLeft).toBe("0px");
+	expect(mainStyle.overflowY).toBe("visible");
+	// the main area starts exactly where the root does
+	expect(main.getBoundingClientRect().top).toBe(root.getBoundingClientRect().top);
+	expect(main.getBoundingClientRect().left).toBe(root.getBoundingClientRect().left);
 });

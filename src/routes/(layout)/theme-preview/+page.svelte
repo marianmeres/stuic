@@ -11,6 +11,7 @@
 	import { themes, themeNames } from "./themes-list.js";
 
 	let selectedTheme = $state("stone");
+	let bare = $state(false);
 	let themeCss = $derived(themes[selectedTheme]);
 	const colorScheme = $derived(ColorScheme.current);
 
@@ -76,6 +77,12 @@
 		>
 			{colorScheme === "light" ? "🌙 Dark" : "☀️ Light"}
 		</button>
+
+		<!-- Mock page / tokens only -->
+		<label class="flex items-center gap-2">
+			<input type="checkbox" bind:checked={bare} />
+			<code>bare</code>
+		</label>
 	</div>
 
 	<p class="text-sm text-neutral-600 dark:text-neutral-400">
@@ -83,7 +90,14 @@
 		design tokens in action.
 	</p>
 
-	<ThemePreview {acp} {notifications} />
+	{#if bare}
+		<!-- bare: the token sections alone, in a box of the page's own -->
+		<div class="rounded-lg border border-neutral-300 dark:border-neutral-700 p-4">
+			<ThemePreview bare highlightIntents={["primary", "accent"]} {acp} {notifications} />
+		</div>
+	{:else}
+		<ThemePreview {acp} {notifications} />
+	{/if}
 </div>
 
 <AlertConfirmPrompt {acp} />

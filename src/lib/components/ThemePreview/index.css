@@ -51,6 +51,25 @@
 	color: var(--stuic-theme-preview-main-text);
 }
 
+/* bare: the token sections alone, for a box the consumer already has. The header,
+   the sidebar and the footer are not rendered at all; this drops what is left of
+   the mock page, its frame. The background and text color stay: the sections are
+   only a truthful preview on the theme's own background. */
+.stuic-theme-preview[data-bare] {
+	min-height: 0;
+	border: 0;
+	border-radius: 0;
+	/* with the padding gone, a focus ring at the edge must not be clipped */
+	overflow: visible;
+}
+
+.stuic-theme-preview[data-bare] .stuic-theme-preview-main {
+	padding: 0;
+	overflow: visible;
+	/* a visible flex item would otherwise refuse to shrink below its content */
+	min-width: 0;
+}
+
 /* ============================================================================
    HEADER
 
@@ -180,7 +199,7 @@
 }
 
 .stuic-theme-preview .section-label {
-	font-size: 0.75rem;
+	font-size: 0.875rem;
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
@@ -219,7 +238,7 @@
 
 .stuic-theme-preview .role-color-label {
 	display: block;
-	font-size: 0.75rem;
+	font-size: 0.875rem;
 	font-weight: 600;
 	margin-bottom: 0.75rem;
 }
