@@ -3,9 +3,11 @@
 	import type { Snippet } from "svelte";
 	import type { Weekday } from "@marianmeres/calendar-utils";
 	import type { THC } from "../Thc/Thc.svelte";
+	import type { TranslateFn } from "../../types.js";
 	import type { IntentKey } from "../../utils/design-tokens.js";
 	import type {
 		GanttAxis,
+		GanttAxisProblem,
 		GanttColumn,
 		GanttDateInput,
 		GanttGroup,
@@ -77,9 +79,13 @@
 	export interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
 		/** The lanes, in display order (sort them yourself) */
 		rows: GanttRow[];
-		/** Window start, inclusive. Default: the earliest date in `rows` */
+		/**
+		 * Window start, inclusive. Default: the earliest date in `rows` (`""` counts
+		 * as not given). One that is given and does not parse is not replaced by the
+		 * default: the chart says so (see `invalid`).
+		 */
 		from?: GanttDateInput;
-		/** Window end, inclusive. Default: the latest date in `rows` */
+		/** Window end, inclusive. Default: the latest date in `rows`. Same rules as `from` */
 		to?: GanttDateInput;
 		/** Column granularity. `week`/`month` snap the window outwards to whole units */
 		unit?: GanttUnit;
@@ -120,6 +126,15 @@
 		renderCorner?: Snippet<[{ axis: GanttAxis }]>;
 		/** Shown in place of the rows when `rows` is empty (the axis still renders) */
 		empty?: Snippet;
+		/**
+		 * Shown in place of the header and the rows when the window cannot be drawn:
+		 * more than `GANTT_MAX_COLUMNS` columns, `from` after `to`, or an end that is
+		 * not a date. Gets the reason (what `ganttAxisProblem` answers). Without it the
+		 * frame holds a short message from `t`.
+		 */
+		invalid?: Snippet<[GanttAxisProblem]>;
+		/** i18n translate function for that message (see `createGanttT`) */
+		t?: TranslateFn;
 		/** Skip all default styling */
 		unstyled?: boolean;
 		/** Additional CSS classes */
@@ -149,7 +164,14 @@
 		todayIso,
 		addDaysIso,
 	} from "../Calendar/iso-date.js";
-	import { boundsOf, buildGanttAxis, placePoint, placeRange } from "./gantt-geometry.js";
+	import {
+		boundsOf,
+		buildGanttAxis,
+		ganttAxisProblem,
+		placePoint,
+		placeRange,
+	} from "./gantt-geometry.js";
+	import { t_default } from "./i18n.js";
 
 	let {
 		rows,
@@ -170,6 +192,8 @@
 		renderRowLabel,
 		renderCorner,
 		empty,
+		invalid,
+		t = t_default,
 		unstyled = false,
 		class: classProp,
 		classHeader: classHeaderProp,
@@ -193,30 +217,55 @@
 		today === null ? null : (normalizeIsoDate(today ?? todayIso()) ?? null)
 	);
 
+	// An end counts as given unless it is absent or empty (an empty picker, a bare
+	// `?from=`). A given end goes into the window as is: when it does not parse, the
+	// chart says so instead of quietly drawing some other window.
+	const given = (v: GanttDateInput | null | undefined): v is GanttDateInput =>
+		v !== undefined && v !== null && v !== "";
+
 	// The window: explicit ends win, the rows' own extent fills the rest, and with
 	// neither (no rows at all) a month from today — an axis is still a useful answer.
-	let _window = $derived.by(() => {
-		const explicitFrom = from === undefined ? null : normalizeIsoDate(from);
-		const explicitTo = to === undefined ? null : normalizeIsoDate(to);
-		if (explicitFrom && explicitTo) return { from: explicitFrom, to: explicitTo };
+	let _window = $derived.by((): { from: GanttDateInput; to: GanttDateInput } => {
+		if (given(from) && given(to)) return { from, to };
 		const bounds = boundsOf(rows.flatMap((r) => r.bars ?? []));
 		const fallback = _today ?? todayIso();
 		return {
-			from: explicitFrom ?? bounds?.from ?? fallback,
-			to: explicitTo ?? bounds?.to ?? addDaysIso(fallback, 29),
+			from: given(from) ? from : (bounds?.from ?? fallback),
+			to: given(to) ? to : (bounds?.to ?? addDaysIso(fallback, 29)),
 		};
 	});
 
-	let axis = $derived(
-		buildGanttAxis(_window.from, _window.to, {
-			unit,
-			weekStartsOn,
-			locale,
-			today: _today,
-		})
+	// Asked before the axis is built: `buildGanttAxis` throws on a window it cannot
+	// draw, and a throw inside a `$derived` takes the page down with the chart. A
+	// window from a URL or a date picker is the user's to get wrong.
+	let problem = $derived(
+		ganttAxisProblem(_window.from, _window.to, { unit, weekStartsOn })
 	);
 
-	let todayAt = $derived(_today ? placePoint(_today, axis) : null);
+	let axis = $derived(
+		problem
+			? null
+			: buildGanttAxis(_window.from, _window.to, {
+					unit,
+					weekStartsOn,
+					locale,
+					today: _today,
+				})
+	);
+
+	let todayAt = $derived(_today && axis ? placePoint(_today, axis) : null);
+
+	function problemMessage(p: GanttAxisProblem): string {
+		if (p.reason === "too-many-columns") {
+			return t("invalid_too_many_columns", {
+				columns: p.columns,
+				limit: p.limit,
+				unit,
+			});
+		}
+		if (p.reason === "backwards") return t("invalid_backwards");
+		return t("invalid_date", { which: p.which });
+	}
 
 	let showLabels = $derived(labels ?? rows.some((r) => r.label !== undefined));
 
@@ -224,16 +273,18 @@
 		key: string | number;
 	}
 
-	let placed = $derived.by(() =>
-		rows.map((row, rowIndex) => ({
+	let placed = $derived.by(() => {
+		const ax = axis;
+		if (!ax) return [];
+		return rows.map((row, rowIndex) => ({
 			row,
 			rowIndex,
 			key: row.id ?? rowIndex,
 			bars: (row.bars ?? []).reduce<PlacedBar[]>((acc, bar, barIndex) => {
-				const point = bar.milestone ? placePoint(bar.from, axis) : null;
+				const point = bar.milestone ? placePoint(bar.from, ax) : null;
 				const placement = bar.milestone
 					? null
-					: placeRange(bar.from, bar.to ?? bar.from, axis);
+					: placeRange(bar.from, bar.to ?? bar.from, ax);
 				// Off-window (or undatable) bars are dropped rather than pinned to an
 				// edge, where a hairline reads as "starts today".
 				if (point === null && placement === null) return acc;
@@ -248,18 +299,18 @@
 				});
 				return acc;
 			}, []),
-		}))
-	);
+		}));
+	});
 
 	// 4 decimals is sub-pixel at any realistic track width; the unary + drops the
 	// trailing zeros so the style attribute stays readable ("20%", not "20.0000%").
 	const pct = (n: number) => `${+(n * 100).toFixed(4)}%`;
 
-	function columnLabel(c: GanttColumn) {
+	function columnLabel(c: GanttColumn, axis: GanttAxis) {
 		return formatColumn ? formatColumn(c, axis) : c.label;
 	}
 
-	function groupLabel(g: GanttGroup) {
+	function groupLabel(g: GanttGroup, axis: GanttAxis) {
 		return formatGroup ? formatGroup(g, axis) : g.label;
 	}
 
@@ -312,140 +363,153 @@
 	data-fit={unitWidth === "fit" ? "" : undefined}
 	data-labels={showLabels ? "" : undefined}
 	data-bar-labels={barLabels}
+	data-invalid={problem?.reason}
 	style:--stuic-gantt-unit-width={typeof unitWidth === "number"
 		? `${unitWidth}px`
 		: undefined}
-	style:--_gantt-columns={axis.columns.length}
+	style:--_gantt-columns={axis?.columns.length}
 	{...rest}
 >
 	<div class={unstyled ? undefined : "stuic-gantt-viewport"}>
-		<div class={unstyled ? undefined : "stuic-gantt-inner"}>
-			<div class={_classHeader}>
-				{#if showLabels}
-					<div class={unstyled ? undefined : "stuic-gantt-corner"}>
-						{@render renderCorner?.({ axis })}
-					</div>
+		{#if problem}
+			<div class={unstyled ? undefined : "stuic-gantt-invalid"}>
+				{#if invalid}
+					{@render invalid(problem)}
+				{:else}
+					<p class={unstyled ? undefined : "stuic-gantt-invalid-message"}>
+						{problemMessage(problem)}
+					</p>
 				{/if}
-				<div class={unstyled ? undefined : "stuic-gantt-axis"}>
-					<div class={unstyled ? undefined : "stuic-gantt-groups"}>
-						{#each axis.groups as group (group.key)}
-							<div
-								class={unstyled ? undefined : "stuic-gantt-group"}
-								style:--_gantt-span={group.span}
-								data-group={group.key}
-							>
-								<span>{groupLabel(group)}</span>
-							</div>
-						{/each}
-					</div>
-					<div class={unstyled ? undefined : "stuic-gantt-units"}>
-						{#each axis.columns as column (column.date)}
-							<div
-								class={unstyled ? undefined : "stuic-gantt-unit"}
-								data-date={column.date}
-								data-weekend={column.isWeekend ? "" : undefined}
-								data-today={column.isToday ? "" : undefined}
-							>
-								<span class={unstyled ? undefined : "stuic-gantt-unit-label"}>
-									{columnLabel(column)}
-								</span>
-								{#if column.subLabel && !formatColumn}
-									<span class={unstyled ? undefined : "stuic-gantt-unit-sub"}>
-										{column.subLabel}
-									</span>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				</div>
 			</div>
-
-			<div class={unstyled ? undefined : "stuic-gantt-body"}>
-				<!-- One grid layer for the whole body: the alternative is a cell per
-				     row per column, which is rows×columns nodes for the same pixels. -->
-				<div class={unstyled ? undefined : "stuic-gantt-grid"} aria-hidden="true">
-					{#each axis.columns as column (column.date)}
-						<div
-							class={unstyled ? undefined : "stuic-gantt-gridline"}
-							data-weekend={column.isWeekend ? "" : undefined}
-							data-today={column.isToday ? "" : undefined}
-						></div>
-					{/each}
-					{#if todayAt !== null}
-						<div
-							class={unstyled ? undefined : "stuic-gantt-today"}
-							style:left={pct(todayAt)}
-							data-today-marker
-						></div>
+		{:else if axis}
+			<div class={unstyled ? undefined : "stuic-gantt-inner"}>
+				<div class={_classHeader}>
+					{#if showLabels}
+						<div class={unstyled ? undefined : "stuic-gantt-corner"}>
+							{@render renderCorner?.({ axis })}
+						</div>
 					{/if}
-				</div>
-
-				{#each placed as line (line.key)}
-					<div class={_classRow} data-row-id={line.row.id}>
-						{#if showLabels}
-							<div class={_classRowLabel}>
-								{#if renderRowLabel}
-									{@render renderRowLabel({ row: line.row, index: line.rowIndex })}
-								{:else}
-									{#if line.row.label !== undefined}
-										<span class={unstyled ? undefined : "stuic-gantt-row-title"}>
-											{#if line.row.href}
-												<a
-													href={line.row.href}
-													class={unstyled ? undefined : "stuic-gantt-row-link"}
-												>
-													<Thc thc={line.row.label} />
-												</a>
-											{:else}
-												<Thc thc={line.row.label} />
-											{/if}
-										</span>
-									{/if}
-									{#if line.row.description !== undefined}
-										<span class={unstyled ? undefined : "stuic-gantt-row-description"}>
-											<Thc thc={line.row.description} />
-										</span>
-									{/if}
-								{/if}
-							</div>
-						{/if}
-						<div class={_classTrack}>
-							{#each line.bars as d (d.key)}
-								{@const tag = barTag(d.bar)}
-								<svelte:element
-									this={tag}
-									class={cx("stuic-gantt-bar", twMerge(classBarProp, d.bar.class))}
-									href={tag === "a" ? d.bar.href : undefined}
-									type={tag === "button" ? "button" : undefined}
-									role={tag === "span" ? "img" : undefined}
-									aria-label={barAria(d)}
-									aria-disabled={d.bar.disabled ? "true" : undefined}
-									title={d.bar.title}
-									data-kind={d.bar.milestone ? "milestone" : "bar"}
-									data-intent={d.bar.intent}
-									data-inset={d.bar.inset ? "" : undefined}
-									data-disabled={d.bar.disabled ? "" : undefined}
-									data-clipped-start={d.placement?.clippedStart ? "" : undefined}
-									data-clipped-end={d.placement?.clippedEnd ? "" : undefined}
-									style:left={pct(d.point ?? d.placement!.start)}
-									style:width={d.placement
-										? pct(d.placement.end - d.placement.start)
-										: undefined}
-									onclick={d.bar.disabled || !onSelect ? undefined : () => onSelect(d)}
+					<div class={unstyled ? undefined : "stuic-gantt-axis"}>
+						<div class={unstyled ? undefined : "stuic-gantt-groups"}>
+							{#each axis.groups as group (group.key)}
+								<div
+									class={unstyled ? undefined : "stuic-gantt-group"}
+									style:--_gantt-span={group.span}
+									data-group={group.key}
 								>
-									{@render barBody(d)}
-								</svelte:element>
+									<span>{groupLabel(group, axis)}</span>
+								</div>
+							{/each}
+						</div>
+						<div class={unstyled ? undefined : "stuic-gantt-units"}>
+							{#each axis.columns as column (column.date)}
+								<div
+									class={unstyled ? undefined : "stuic-gantt-unit"}
+									data-date={column.date}
+									data-weekend={column.isWeekend ? "" : undefined}
+									data-today={column.isToday ? "" : undefined}
+								>
+									<span class={unstyled ? undefined : "stuic-gantt-unit-label"}>
+										{columnLabel(column, axis)}
+									</span>
+									{#if column.subLabel && !formatColumn}
+										<span class={unstyled ? undefined : "stuic-gantt-unit-sub"}>
+											{column.subLabel}
+										</span>
+									{/if}
+								</div>
 							{/each}
 						</div>
 					</div>
-				{:else}
-					{#if empty}
-						<div class={unstyled ? undefined : "stuic-gantt-empty"}>
-							{@render empty()}
+				</div>
+
+				<div class={unstyled ? undefined : "stuic-gantt-body"}>
+					<!-- One grid layer for the whole body: the alternative is a cell per
+				     row per column, which is rows×columns nodes for the same pixels. -->
+					<div class={unstyled ? undefined : "stuic-gantt-grid"} aria-hidden="true">
+						{#each axis.columns as column (column.date)}
+							<div
+								class={unstyled ? undefined : "stuic-gantt-gridline"}
+								data-weekend={column.isWeekend ? "" : undefined}
+								data-today={column.isToday ? "" : undefined}
+							></div>
+						{/each}
+						{#if todayAt !== null}
+							<div
+								class={unstyled ? undefined : "stuic-gantt-today"}
+								style:left={pct(todayAt)}
+								data-today-marker
+							></div>
+						{/if}
+					</div>
+
+					{#each placed as line (line.key)}
+						<div class={_classRow} data-row-id={line.row.id}>
+							{#if showLabels}
+								<div class={_classRowLabel}>
+									{#if renderRowLabel}
+										{@render renderRowLabel({ row: line.row, index: line.rowIndex })}
+									{:else}
+										{#if line.row.label !== undefined}
+											<span class={unstyled ? undefined : "stuic-gantt-row-title"}>
+												{#if line.row.href}
+													<a
+														href={line.row.href}
+														class={unstyled ? undefined : "stuic-gantt-row-link"}
+													>
+														<Thc thc={line.row.label} />
+													</a>
+												{:else}
+													<Thc thc={line.row.label} />
+												{/if}
+											</span>
+										{/if}
+										{#if line.row.description !== undefined}
+											<span class={unstyled ? undefined : "stuic-gantt-row-description"}>
+												<Thc thc={line.row.description} />
+											</span>
+										{/if}
+									{/if}
+								</div>
+							{/if}
+							<div class={_classTrack}>
+								{#each line.bars as d (d.key)}
+									{@const tag = barTag(d.bar)}
+									<svelte:element
+										this={tag}
+										class={cx("stuic-gantt-bar", twMerge(classBarProp, d.bar.class))}
+										href={tag === "a" ? d.bar.href : undefined}
+										type={tag === "button" ? "button" : undefined}
+										role={tag === "span" ? "img" : undefined}
+										aria-label={barAria(d)}
+										aria-disabled={d.bar.disabled ? "true" : undefined}
+										title={d.bar.title}
+										data-kind={d.bar.milestone ? "milestone" : "bar"}
+										data-intent={d.bar.intent}
+										data-inset={d.bar.inset ? "" : undefined}
+										data-disabled={d.bar.disabled ? "" : undefined}
+										data-clipped-start={d.placement?.clippedStart ? "" : undefined}
+										data-clipped-end={d.placement?.clippedEnd ? "" : undefined}
+										style:left={pct(d.point ?? d.placement!.start)}
+										style:width={d.placement
+											? pct(d.placement.end - d.placement.start)
+											: undefined}
+										onclick={d.bar.disabled || !onSelect ? undefined : () => onSelect(d)}
+									>
+										{@render barBody(d)}
+									</svelte:element>
+								{/each}
+							</div>
 						</div>
-					{/if}
-				{/each}
+					{:else}
+						{#if empty}
+							<div class={unstyled ? undefined : "stuic-gantt-empty"}>
+								{@render empty()}
+							</div>
+						{/if}
+					{/each}
+				</div>
 			</div>
-		</div>
+		{/if}
 	</div>
 </div>

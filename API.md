@@ -1250,6 +1250,8 @@ Horizontal schedule chart — project plans (task per row, progress, milestones)
 | `labels`      | `boolean`                       | auto       | Left label column — on when any row has a `label`          |
 | `barLabels`   | `"inside" \| "after" \| "none"` | `"inside"` | Where a bar's own label is drawn                           |
 | `onSelect`    | `(detail) => void`              | —          | Bar click; also what turns bars into focusable `<button>`s |
+| `invalid`     | `Snippet<[GanttAxisProblem]>`   | message    | Replaces the chart when the window cannot be drawn         |
+| `t`           | `TranslateFn`                   | English    | That built-in message (see `createGanttT`)                 |
 
 ```svelte
 <Gantt
@@ -1278,6 +1280,8 @@ Horizontal schedule chart — project plans (task per row, progress, milestones)
 ```
 
 The geometry is exported separately for axis-aligned overlays: `buildGanttAxis`, `placeRange`, `placePoint`, `dayToFraction`, `boundsOf`.
+
+A window that cannot be drawn (more than `GANTT_MAX_COLUMNS` = 2000 columns at the current `unit`, `from` after `to`, an end that is not a date) does not throw in the component: the frame stays and holds the `invalid` snippet, or a short message through `t`, with `data-invalid="<reason>"` on the root. `ganttAxisProblem(from, to, { unit, weekStartsOn })` answers the same question before rendering: `null`, or `{ reason: "too-many-columns", columns, limit }` / `{ reason: "backwards" }` / `{ reason: "invalid-date", which }`. `buildGanttAxis` itself still throws on all three. i18n: `createGanttT`, `GANTT_MESSAGES_EN`, `GANTT_MESSAGES_SK`.
 
 #### `CodeBlock`
 

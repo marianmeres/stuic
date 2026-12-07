@@ -136,6 +136,9 @@
 	let unitValue = $state("day");
 	let unit = $derived(unitValue as GanttUnit);
 	let unitWidth = $state(34);
+	// the ten-year window below: too many day columns, fine as weeks or months
+	let wideUnitValue = $state("day");
+	let wideUnit = $derived(wideUnitValue as GanttUnit);
 	let selected = $state<string>("");
 
 	function onSelect(d: GanttSelectDetail) {
@@ -244,6 +247,48 @@
 						<Button size="sm">Add a task</Button>
 					{/snippet}
 				</EmptyState>
+			{/snippet}
+		</Gantt>
+	</section>
+
+	<!-- ------------------------------------------------------------------ -->
+	<section class="space-y-3">
+		<h2 class="text-lg font-semibold">A window that cannot be drawn</h2>
+		<p class="text-muted-foreground">
+			Ten years of day columns is more than the chart builds (2000). It keeps its frame
+			and says so instead of throwing; the same window draws as weeks or months.
+		</p>
+		<ButtonGroupRadio
+			bind:value={wideUnitValue}
+			options={[
+				{ value: "day", label: "Day" },
+				{ value: "week", label: "Week" },
+				{ value: "month", label: "Month" },
+			]}
+			size="sm"
+		/>
+		<Gantt
+			rows={PLAN}
+			unit={wideUnit}
+			from="2020-01-01"
+			to="2030-01-01"
+			today="2026-09-24"
+			locale="en-GB"
+			barLabels="none"
+			style="--stuic-gantt-max-height: 14rem;"
+		/>
+
+		<p class="text-muted-foreground">
+			The <code>invalid</code> snippet replaces the built-in message and gets the reason,
+			here a window whose <code>from</code> is after its <code>to</code>.
+		</p>
+		<Gantt rows={PLAN} from="2026-10-01" to="2026-09-01" today="2026-09-24">
+			{#snippet invalid(problem)}
+				<EmptyState
+					icon={{ html: iconCalendar({ size: 40 }) }}
+					title="This period is not valid"
+					description="Reason: {problem.reason}. Pick the start before the end."
+				/>
 			{/snippet}
 		</Gantt>
 	</section>

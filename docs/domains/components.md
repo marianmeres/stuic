@@ -1525,13 +1525,18 @@ Layout is one scroll container holding a sticky two-tier header (groups over uni
 | `GanttPlacement`    | type      | `{ start, end, clippedStart, clippedEnd, days }` — 0..1 track fractions                                       |
 | `GanttDateInput`    | type      | `IsoDate \| Date`                                                                                             |
 | `GanttAxisOptions`  | type      | `{ unit?, weekStartsOn?, locale?, today? }`                                                                   |
+| `GanttAxisProblem`  | type      | `{ reason }`: `too-many-columns` (+ `columns`, `limit`), `backwards`, `invalid-date` (+ `which`)              |
 | `buildGanttAxis`    | function  | `(from, to, options) => GanttAxis` — throws on a bad or too-wide window                                       |
+| `ganttAxisProblem`  | function  | `(from, to, { unit?, weekStartsOn? }) => GanttAxisProblem \| null` — the same check, no throw                 |
 | `placeRange`        | function  | `(from, to, axis) => GanttPlacement \| null` (`null` = misses the window)                                     |
 | `placePoint`        | function  | `(date, axis) => number \| null` — the middle of that day, 0..1                                               |
 | `dayToFraction`     | function  | `(dayOffset, axis) => number` — column-aware, so month widths stay equal                                      |
 | `boundsOf`          | function  | `(ranges) => { from, to } \| null` — the default window                                                       |
 | `isoWeekNumber`     | function  | `(iso) => number` — ISO-8601 week, used for the week header                                                   |
 | `GANTT_MAX_COLUMNS` | const     | `2000` — over this `buildGanttAxis` throws instead of building the nodes                                      |
+| `createGanttT`      | function  | Builds the `t` prop from a (partial) message catalog                                                          |
+| `GANTT_MESSAGES_EN` | const     | Built-in English catalog (the fallback); `GANTT_MESSAGES_SK` is the opt-in Slovak one                         |
+| `GanttMessages`     | type      | `Record<GanttMessageKey, string>` — the three `invalid_*` keys                                                |
 
 ### Key Props
 
@@ -1546,7 +1551,9 @@ Layout is one scroll container holding a sticky two-tier header (groups over uni
 | `barLabels`   | `GanttBarLabels`              | `"inside"` | Where a bar's own label is drawn                            |
 | `onSelect`    | `(GanttSelectDetail) => void` | —          | Bar click; also what turns bars into focusable `<button>`s  |
 
-Also `weekStartsOn`, `locale`, `formatColumn`, `formatGroup`, `formatBarAria`. Snippets: `renderBar`, `renderRowLabel`, `renderCorner`, `empty`. Class slots: `class`, `classHeader`, `classRow`, `classRowLabel`, `classTrack`, `classBar`.
+Also `weekStartsOn`, `locale`, `formatColumn`, `formatGroup`, `formatBarAria`, `t`. Snippets: `renderBar`, `renderRowLabel`, `renderCorner`, `empty`, `invalid`. Class slots: `class`, `classHeader`, `classRow`, `classRowLabel`, `classTrack`, `classBar`.
+
+A window that cannot be drawn does not throw in the component. `buildGanttAxis` throws on more than `GANTT_MAX_COLUMNS` columns, on `from` after `to` and on an end that is not a date, and the component used to call it bare inside a `$derived`, so a ten-year window from a date picker took the page down. It now asks `ganttAxisProblem` first (both go through one internal `resolveWindow`, so they cannot disagree) and, on a problem, keeps the frame and renders the `invalid` snippet (argument: the `GanttAxisProblem`) or a built-in message through `t`, with `data-invalid="<reason>"` on the root. An explicit `from` / `to` that does not parse is reported as `invalid-date` instead of being replaced by the rows' extent; `undefined` and `""` still mean "not given".
 
 A bar entirely outside the window is dropped (a hairline at the edge reads as "starts today"); one that overhangs is clipped and flagged `data-clipped-start` / `data-clipped-end`. `data-*` attributes survive `unstyled` — they describe the data, not the styling.
 
@@ -1554,7 +1561,7 @@ A bar entirely outside the window is dropped (a hairline at the edge reads as "s
 
 Prefix: `--stuic-gantt-*`
 
-`unit-width`, `label-width`, `row-height`, `max-height`, `bg`, `border-color`, `font-size`, `header-{bg,text,font-size,padding,sub-text}`, `grid-line-color`, `weekend-bg`, `today-color`, `today-width`, `row-bg-hover`, `label-{bg,padding,font-size,text}`, `description-{font-size,text}`, `bar-{height,height-inset,bg,text,font-size,padding-inline,progress-bg,opacity-disabled,radius}`, `milestone-{size,radius}`, `empty-padding`, `radius`, `border-width`, `transition`
+`unit-width`, `label-width`, `row-height`, `max-height`, `bg`, `border-color`, `font-size`, `header-{bg,text,font-size,padding,sub-text}`, `grid-line-color`, `weekend-bg`, `today-color`, `today-width`, `row-bg-hover`, `label-{bg,padding,font-size,text}`, `description-{font-size,text}`, `bar-{height,height-inset,bg,text,font-size,padding-inline,progress-bg,opacity-disabled,radius}`, `milestone-{size,radius}`, `empty-padding`, `invalid-{padding,text}`, `radius`, `border-width`, `transition`
 
 ---
 

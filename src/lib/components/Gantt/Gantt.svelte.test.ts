@@ -2,6 +2,7 @@ import { render } from "vitest-browser-svelte";
 import { expect, test, vi } from "vitest";
 import { createRawSnippet } from "svelte";
 import Gantt, { type GanttRow } from "./Gantt.svelte";
+import type { GanttAxisProblem } from "./gantt-geometry.js";
 // the layout tests at the bottom need the real stylesheet; the rest do not care
 import "./index.css";
 
@@ -345,6 +346,153 @@ test("unstyled drops every stuic class but keeps the data contract", async () =>
 	expect(root.getAttribute("data-labels")).toBe("");
 	expect(container.querySelectorAll("[data-date]").length).toBe(10);
 	expect(container.querySelectorAll('[data-kind="bar"]').length).toBe(2);
+});
+
+// ============================================================================
+// a window that cannot be drawn
+//
+// `buildGanttAxis` throws on these, and the component used to call it bare inside
+// a `$derived`: a ten-year window from a date picker, or a backwards one from a
+// pasted link, took the whole page down. Each test here would fail on that throw
+// before reaching its first assertion.
+// ============================================================================
+
+const root = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-unit]")!;
+const invalidBox = (c: HTMLElement) =>
+	c.querySelector<HTMLElement>(".stuic-gantt-invalid");
+
+test("a window too wide to draw renders a message in the frame instead of throwing", async () => {
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		from: "2020-01-01",
+		to: "2030-01-01",
+		today: null,
+	});
+	expect(root(container).getAttribute("data-invalid")).toBe("too-many-columns");
+	expect(invalidBox(container)?.textContent?.trim()).toBe(
+		"This period is too long to show. Choose a shorter one."
+	);
+	// the frame is still there, the chart is not
+	expect(container.querySelector(".stuic-gantt-viewport")).not.toBeNull();
+	expect(container.querySelector(".stuic-gantt-inner")).toBeNull();
+	expect(units(container).length).toBe(0);
+	expect(bars(container).length).toBe(0);
+	expect(root(container).style.getPropertyValue("--_gantt-columns")).toBe("");
+});
+
+test("the same window one unit coarser draws: the check follows the unit", async () => {
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		from: "2020-01-01",
+		to: "2030-01-01",
+		unit: "month",
+		today: null,
+	});
+	expect(root(container).hasAttribute("data-invalid")).toBe(false);
+	expect(invalidBox(container)).toBeNull();
+	expect(units(container).length).toBe(121);
+});
+
+test("a backwards window and an unparseable end each say so", async () => {
+	const backwards = await render(Gantt, {
+		rows: ROWS,
+		from: "2027-01-10",
+		to: "2027-01-01",
+		today: null,
+	});
+	expect(root(backwards.container).getAttribute("data-invalid")).toBe("backwards");
+	expect(invalidBox(backwards.container)?.textContent?.trim()).toBe(
+		"This period ends before it starts."
+	);
+
+	const garbage = await render(Gantt, {
+		rows: ROWS,
+		from: "2026-09-01",
+		to: "not-a-date",
+		today: null,
+	});
+	expect(root(garbage.container).getAttribute("data-invalid")).toBe("invalid-date");
+	expect(invalidBox(garbage.container)?.textContent?.trim()).toBe(
+		"This period has a date that could not be read."
+	);
+});
+
+test("an empty end is not a typo: the window falls back to the bars' extent", async () => {
+	const { container } = await render(Gantt, {
+		rows: [{ bars: [{ from: "2026-09-04", to: "2026-09-06" }] }],
+		from: "",
+		to: "",
+		today: null,
+	});
+	expect(root(container).hasAttribute("data-invalid")).toBe(false);
+	expect(units(container).map((u) => u.dataset.date)).toEqual([
+		"2026-09-04",
+		"2026-09-05",
+		"2026-09-06",
+	]);
+});
+
+test("the invalid snippet replaces the message and gets the reason", async () => {
+	const invalid = createRawSnippet((problem: () => GanttAxisProblem) => ({
+		render: () => {
+			const p = problem();
+			const detail = p.reason === "too-many-columns" ? `${p.columns}/${p.limit}` : "";
+			return `<span data-test="mine">${p.reason} ${detail}</span>`;
+		},
+	}));
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		from: "2020-01-01",
+		to: "2030-01-01",
+		today: null,
+		invalid,
+	});
+	expect(container.querySelector('[data-test="mine"]')?.textContent).toBe(
+		"too-many-columns 3654/2000"
+	);
+	expect(container.querySelector(".stuic-gantt-invalid-message")).toBeNull();
+});
+
+test("t rewords the message and is handed the numbers", async () => {
+	const t = vi.fn((k: string, values?: unknown) => `${k} ${JSON.stringify(values)}`);
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		from: "2020-01-01",
+		to: "2030-01-01",
+		today: null,
+		t: t as never,
+	});
+	expect(invalidBox(container)?.textContent?.trim()).toBe(
+		'invalid_too_many_columns {"columns":3654,"limit":2000,"unit":"day"}'
+	);
+});
+
+test("the chart comes back once the window can be drawn again", async () => {
+	const screen = await render(Gantt, {
+		rows: ROWS,
+		from: "2026-09-10",
+		to: "2026-09-01",
+		today: null,
+	});
+	expect(invalidBox(screen.container)).not.toBeNull();
+	await screen.rerender({ rows: ROWS, ...WINDOW, today: null });
+	await expect.poll(() => units(screen.container).length).toBe(10);
+	expect(invalidBox(screen.container)).toBeNull();
+	expect(root(screen.container).hasAttribute("data-invalid")).toBe(false);
+	expect(bars(screen.container).length).toBe(2);
+});
+
+test("unstyled keeps data-invalid and drops the invalid classes", async () => {
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		from: "2027-01-10",
+		to: "2027-01-01",
+		today: null,
+		unstyled: true,
+	});
+	expect(root(container).getAttribute("data-invalid")).toBe("backwards");
+	expect(invalidBox(container)).toBeNull();
+	expect(container.textContent).toContain("This period ends before it starts.");
 });
 
 // ============================================================================

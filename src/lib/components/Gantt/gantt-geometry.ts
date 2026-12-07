@@ -110,6 +110,15 @@ export interface GanttAxisOptions {
 /** Cap on generated columns — a mistyped year would otherwise build 700k of them. */
 export const GANTT_MAX_COLUMNS = 2000;
 
+/** Why a window cannot be drawn — what {@link ganttAxisProblem} answers. */
+export type GanttAxisProblem =
+	/** An end does not parse, or its week reaches outside the years 0000–9999. */
+	| { reason: "invalid-date"; which: "from" | "to" }
+	/** `from` is after `to`. */
+	| { reason: "backwards" }
+	/** The window needs `columns` columns of this unit, more than `limit`. */
+	| { reason: "too-many-columns"; columns: number; limit: number };
+
 /** The 7 localized weekday short names, Monday first. 2024-01-01 was a Monday. */
 function getWeekdayNames(locale?: string, format: "short" | "narrow" = "short") {
 	const f = new Intl.DateTimeFormat(locale, { weekday: format });
@@ -147,12 +156,76 @@ function unitEnd(iso: IsoDate, unit: GanttUnit, weekStartsOn: Weekday): IsoDate 
 	return iso;
 }
 
+/** A window that can be drawn: its ends as asked for, as snapped, and its length. */
+interface GanttWindow {
+	from: IsoDate;
+	to: IsoDate;
+	start: IsoDate;
+	end: IsoDate;
+	totalDays: number;
+}
+
+/**
+ * The one place that decides whether a window can be drawn. `buildGanttAxis`
+ * throws on the problem and `ganttAxisProblem` hands it back, so the two can
+ * never disagree about a window.
+ */
+function resolveWindow(
+	from: GanttDateInput,
+	to: GanttDateInput,
+	unit: GanttUnit,
+	weekStartsOn: Weekday
+): GanttWindow | GanttAxisProblem {
+	const isoFrom = normalizeIsoDate(from);
+	if (!isoFrom) return { reason: "invalid-date", which: "from" };
+	const isoTo = normalizeIsoDate(to);
+	if (!isoTo) return { reason: "invalid-date", which: "to" };
+	// A backwards window is a caller bug, not a reason to render nothing silently.
+	if (compareIso(isoFrom, isoTo) > 0) return { reason: "backwards" };
+
+	const start = unitStart(isoFrom, unit, weekStartsOn);
+	const end = unitEnd(isoTo, unit, weekStartsOn);
+	// Snapping a week at either end of the calendar leaves the four-digit years,
+	// which nothing downstream can parse or compare.
+	if (!normalizeIsoDate(start)) return { reason: "invalid-date", which: "from" };
+	if (!normalizeIsoDate(end)) return { reason: "invalid-date", which: "to" };
+
+	const totalDays = daysBetweenIso(start, end) + 1;
+	let columns = totalDays;
+	if (unit === "week") columns = totalDays / 7;
+	else if (unit === "month") {
+		const a = yearMonthOf(start);
+		const b = yearMonthOf(end);
+		columns = (b.year - a.year) * 12 + (b.month - a.month) + 1;
+	}
+	if (columns > GANTT_MAX_COLUMNS) {
+		return { reason: "too-many-columns", columns, limit: GANTT_MAX_COLUMNS };
+	}
+	return { from: isoFrom, to: isoTo, start, end, totalDays };
+}
+
+/**
+ * Whether a `[from, to]` window can be drawn at this unit: `null` when it can,
+ * else the reason. The non-throwing twin of {@link buildGanttAxis}, for deciding
+ * before rendering (a window that comes from a URL or a date picker), for any
+ * unit — the week and month snapping is accounted for.
+ */
+export function ganttAxisProblem(
+	from: GanttDateInput,
+	to: GanttDateInput,
+	options: Pick<GanttAxisOptions, "unit" | "weekStartsOn"> = {}
+): GanttAxisProblem | null {
+	const w = resolveWindow(from, to, options.unit ?? "day", options.weekStartsOn ?? 1);
+	return "reason" in w ? w : null;
+}
+
 /**
  * The columns and the two header rows for a `[from, to]` window (both inclusive).
  *
- * Throws on an unparseable window, and on one so wide it would exceed
+ * Throws on an unparseable or backwards window, and on one so wide it would exceed
  * {@link GANTT_MAX_COLUMNS} columns — at that zoom nothing is readable anyway,
- * and silently drawing 100k nodes is worse than saying so.
+ * and silently drawing 100k nodes is worse than saying so. Ask
+ * {@link ganttAxisProblem} first where a throw is not an answer.
  */
 export function buildGanttAxis(
 	from: GanttDateInput,
@@ -161,18 +234,22 @@ export function buildGanttAxis(
 ): GanttAxis {
 	const { unit = "day", weekStartsOn = 1, locale, today = null } = options;
 
-	const isoFrom = normalizeIsoDate(from);
-	const isoTo = normalizeIsoDate(to);
-	if (!isoFrom) throw new Error(`Gantt: invalid "from" date: ${String(from)}`);
-	if (!isoTo) throw new Error(`Gantt: invalid "to" date: ${String(to)}`);
-	// A backwards window is a caller bug, not a reason to render nothing silently.
-	if (compareIso(isoFrom, isoTo) > 0) {
-		throw new Error(`Gantt: "from" (${isoFrom}) is after "to" (${isoTo})`);
+	const w = resolveWindow(from, to, unit, weekStartsOn);
+	if ("reason" in w) {
+		const [a, b] = [normalizeIsoDate(from), normalizeIsoDate(to)];
+		if (w.reason === "invalid-date") {
+			const raw = w.which === "from" ? from : to;
+			throw new Error(`Gantt: invalid "${w.which}" date: ${String(raw)}`);
+		}
+		if (w.reason === "backwards") {
+			throw new Error(`Gantt: "from" (${a}) is after "to" (${b})`);
+		}
+		throw new Error(
+			`Gantt: ${w.columns} "${unit}" columns for ${a}…${b} ` +
+				`exceeds the ${w.limit} limit — narrow the window or use a coarser unit.`
+		);
 	}
-
-	const start = unitStart(isoFrom, unit, weekStartsOn);
-	const end = unitEnd(isoTo, unit, weekStartsOn);
-	const totalDays = daysBetweenIso(start, end) + 1;
+	const { from: isoFrom, to: isoTo, start, end, totalDays } = w;
 
 	const months = getMonthNames(locale, "short");
 	const weekdays = unit === "day" ? getWeekdayNames(locale) : [];
@@ -202,15 +279,6 @@ export function buildGanttAxis(
 				!!today && compareIso(today, date) >= 0 && daysBetweenIso(date, today) < days,
 		});
 	};
-
-	const estimated =
-		unit === "day" ? totalDays : unit === "week" ? totalDays / 7 : totalDays / 28;
-	if (estimated > GANTT_MAX_COLUMNS) {
-		throw new Error(
-			`Gantt: ${Math.round(estimated)} "${unit}" columns for ${isoFrom}…${isoTo} ` +
-				`exceeds the ${GANTT_MAX_COLUMNS} limit — narrow the window or use a coarser unit.`
-		);
-	}
 
 	if (unit === "month") {
 		let ym = yearMonthOf(start);

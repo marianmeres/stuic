@@ -31,6 +31,7 @@ For a vertical event list (activity feeds, audit logs) use `Timeline` instead.
 | `formatColumn`  | `(column, axis) => string`            | -          | Override a unit cell's header text                                    |
 | `formatGroup`   | `(group, axis) => string`             | -          | Override a group cell's header text                                   |
 | `formatBarAria` | `(detail) => string`                  | -          | Override a bar's accessible name                                      |
+| `t`             | `TranslateFn`                         | English    | The text shown when the window cannot be drawn — see [i18n](#i18n)    |
 | `unstyled`      | `boolean`                             | `false`    | Skip all default styling (the `data-*` contract stays)                |
 | `class`         | `string`                              | -          | Additional CSS classes (merged via twMerge)                           |
 | `classHeader`   | `string`                              | -          | Class for the sticky header                                           |
@@ -41,6 +42,11 @@ For a vertical event list (activity feeds, audit logs) use `Timeline` instead.
 | `el`            | `HTMLElement`                         | -          | Element reference (bindable)                                          |
 
 Any other attribute (`aria-label`, `style`, `data-*`, …) is passed to the root `<div>`.
+
+`from` / `to` left out (or `""`, as an empty picker or a bare `?from=` gives) fall back
+to the rows' own extent. An end that is given but is not a date is not replaced by that
+default: the chart says the window is invalid, see
+[A window that cannot be drawn](#a-window-that-cannot-be-drawn).
 
 ### `GanttRow`
 
@@ -84,6 +90,7 @@ flagged with `data-clipped-start` / `data-clipped-end` (squared-off corners).
 | `renderRowLabel` | `{ row, index }`    | Override the left column's cell                                         |
 | `renderCorner`   | `{ axis }`          | The header's top-left cell, above the labels                            |
 | `empty`          | –                   | Shown instead of the rows when `rows` is empty (the axis still renders) |
+| `invalid`        | `GanttAxisProblem`  | Shown instead of the header and rows when the window cannot be drawn    |
 
 `GanttSelectDetail` is `{ bar, row, rowIndex, barIndex, placement, point }` —
 `placement` is `{ start, end, clippedStart, clippedEnd, days }` in 0..1 track
@@ -212,6 +219,50 @@ all times.
 </Gantt>
 ```
 
+### A window that cannot be drawn
+
+Three windows have no chart: one that needs more than `GANTT_MAX_COLUMNS` (2000)
+columns at the current `unit`, one whose `from` is after its `to`, and one with an end
+that is not a date. When the window comes from a date picker or from the address bar,
+all three are a user's to produce. The component does not throw on them: it keeps its
+frame and shows a short message in place of the header and the rows, and sets
+`data-invalid` on the root to the reason.
+
+The `invalid` snippet replaces that message. It gets the reason:
+
+```svelte
+<Gantt {rows} {from} {to}>
+	{#snippet invalid(problem)}
+		{#if problem.reason === "too-many-columns"}
+			<EmptyState
+				title="Pick a shorter period"
+				description="{problem.columns} days is more than the {problem.limit} that fit."
+			/>
+		{:else}
+			<!-- "backwards" | "invalid-date" (problem.which: "from" | "to") -->
+			<EmptyState title="That period is not valid" />
+		{/if}
+	{/snippet}
+</Gantt>
+```
+
+To decide before rendering (to disable a button, or to pick a coarser unit), ask
+`ganttAxisProblem`. It answers `null` for a window that can be drawn, and counts the
+columns after the week / month snapping, so it is right for every unit:
+
+```ts
+import { ganttAxisProblem } from "@marianmeres/stuic";
+
+ganttAxisProblem("2020-01-01", "2030-01-01");
+// → { reason: "too-many-columns", columns: 3654, limit: 2000 }
+ganttAxisProblem("2020-01-01", "2030-01-01", { unit: "week" }); // → null (523 weeks)
+ganttAxisProblem("2027-01-10", "2027-01-01"); // → { reason: "backwards" }
+ganttAxisProblem("2026-09-01", "soon"); // → { reason: "invalid-date", which: "to" }
+```
+
+To keep such a window from being picked in the first place, give the picker the same
+ceiling: `<FieldDateRange maxDays={GANTT_MAX_COLUMNS} />` for a day chart.
+
 ## Geometry helpers
 
 The date → track math is a separate, browser-free module, exported for building
@@ -229,6 +280,35 @@ placePoint("2026-09-15", axis); // → 0.4833… (the middle of that day)
 `buildGanttAxis` **throws** on an unparseable or backwards window, and on one
 that would need more than `GANTT_MAX_COLUMNS` (2000) columns — at that zoom
 nothing is readable, and quietly building 100k nodes is worse than saying so.
+`ganttAxisProblem(from, to, { unit, weekStartsOn })` is its non-throwing twin: the
+same check, answered as `null` or the reason. The two never disagree about a window.
+
+## i18n
+
+The only text the chart writes itself is the message for a window it cannot draw.
+It goes through `t`; English is built in, Slovak ships bundled and opt-in. Placeholders
+are single-brace.
+
+```svelte
+<script>
+	import { Gantt, createGanttT, GANTT_MESSAGES_SK } from "@marianmeres/stuic";
+	const t = createGanttT(GANTT_MESSAGES_SK);
+	// or partial: reword one text, keep English elsewhere
+	const t2 = createGanttT({
+		invalid_too_many_columns: "At most {limit} days at once. Pick a shorter period.",
+	});
+</script>
+
+<Gantt {rows} {from} {to} locale="sk" {t} />
+```
+
+| Key                        | English                                                | Values                           |
+| -------------------------- | ------------------------------------------------------ | -------------------------------- |
+| `invalid_too_many_columns` | This period is too long to show. Choose a shorter one. | `{columns}`, `{limit}`, `{unit}` |
+| `invalid_backwards`        | This period ends before it starts.                     | -                                |
+| `invalid_date`             | This period has a date that could not be read.         | `{which}` (`from` / `to`)        |
+
+The built-in texts use none of the values; they are there for a catalog of your own.
 
 ## Accessibility
 
@@ -276,6 +356,8 @@ nothing is readable, and quietly building 100k nodes is worse than saying so.
 | `--stuic-gantt-bar-opacity-disabled`  | `0.45`                           | Disabled bar                      |
 | `--stuic-gantt-milestone-size`        | `0.875rem`                       | Diamond size                      |
 | `--stuic-gantt-empty-padding`         | `2rem 1rem`                      | Empty area padding                |
+| `--stuic-gantt-invalid-padding`       | `2rem 1rem`                      | Undrawable-window area padding    |
+| `--stuic-gantt-invalid-text`          | `--stuic-color-muted-foreground` | The built-in message's color      |
 
 Structural tokens are resolved as fallbacks at the usage sites, so
 `--stuic-gantt-radius` → `--stuic-radius-container` (the frame),
@@ -294,7 +376,7 @@ Kept in `unstyled` mode too — they describe the data, not the styling.
 
 | Element           | Attributes                                                                                                              |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| root              | `data-unit`, `data-fit`, `data-labels`, `data-bar-labels`                                                               |
+| root              | `data-unit`, `data-fit`, `data-labels`, `data-bar-labels`, `data-invalid` (the reason, while undrawable)                |
 | header group cell | `data-group` (`"2026-09"` / `"2026"`)                                                                                   |
 | header unit cell  | `data-date`, `data-weekend`, `data-today`                                                                               |
 | gridline          | `data-weekend`, `data-today`                                                                                            |

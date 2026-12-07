@@ -3,6 +3,7 @@ import {
 	boundsOf,
 	buildGanttAxis,
 	dayToFraction,
+	ganttAxisProblem,
 	isoWeekNumber,
 	placePoint,
 	placeRange,
@@ -121,6 +122,114 @@ describe("buildGanttAxis: refusals", () => {
 		expect(
 			buildGanttAxis("2000-01-01", "2030-01-01", { ...L, unit: "month" }).columns.length
 		).toBe(361);
+	});
+});
+
+describe("ganttAxisProblem", () => {
+	test("null for a window that can be drawn, at any unit", () => {
+		expect(ganttAxisProblem("2026-09-01", "2026-09-05")).toBe(null);
+		expect(ganttAxisProblem("2026-09-01", "2026-09-01")).toBe(null); // one day
+		expect(ganttAxisProblem("2026-09-02", "2026-09-10", { unit: "week" })).toBe(null);
+		expect(ganttAxisProblem(new Date(2026, 8, 1), new Date(2026, 8, 5))).toBe(null);
+	});
+
+	test("names the end that is not a date", () => {
+		expect(ganttAxisProblem("nope", "2026-09-05")).toEqual({
+			reason: "invalid-date",
+			which: "from",
+		});
+		expect(ganttAxisProblem("2026-09-01", "2026-02-30")).toEqual({
+			reason: "invalid-date",
+			which: "to",
+		});
+		expect(ganttAxisProblem("", "")).toEqual({ reason: "invalid-date", which: "from" });
+	});
+
+	test("a backwards window", () => {
+		expect(ganttAxisProblem("2027-01-10", "2027-01-01")).toEqual({ reason: "backwards" });
+	});
+
+	test("too many columns: the count is the unit's own, after snapping", () => {
+		// ten years of days, both ends counted
+		expect(ganttAxisProblem("2020-01-01", "2030-01-01")).toEqual({
+			reason: "too-many-columns",
+			columns: 3654,
+			limit: GANTT_MAX_COLUMNS,
+		});
+		// the same window is 523 whole weeks, and 121 months
+		expect(ganttAxisProblem("2020-01-01", "2030-01-01", { unit: "week" })).toBe(null);
+		expect(ganttAxisProblem("2020-01-01", "2030-01-01", { unit: "month" })).toBe(null);
+		// weeks are counted whole. 2000-01-01 is a Saturday, so the window starts
+		// with the week of Monday 1999-12-27, and the 2000th week ends on a Sunday
+		expect(ganttAxisProblem("2000-01-01", "2038-04-25", { unit: "week" })).toBe(null);
+		expect(ganttAxisProblem("2000-01-01", "2038-04-26", { unit: "week" })).toEqual({
+			reason: "too-many-columns",
+			columns: GANTT_MAX_COLUMNS + 1,
+			limit: GANTT_MAX_COLUMNS,
+		});
+	});
+
+	test("the limit itself can be drawn, one column more cannot", () => {
+		// 2000 months from January 2000 end with August 2166
+		const fits = ["2000-01-15", "2166-08-01"] as const;
+		expect(ganttAxisProblem(...fits, { unit: "month" })).toBe(null);
+		expect(buildGanttAxis(...fits, { ...L, unit: "month" }).columns.length).toBe(
+			GANTT_MAX_COLUMNS
+		);
+		expect(ganttAxisProblem("2000-01-15", "2166-09-01", { unit: "month" })).toEqual({
+			reason: "too-many-columns",
+			columns: GANTT_MAX_COLUMNS + 1,
+			limit: GANTT_MAX_COLUMNS,
+		});
+	});
+
+	test("a week snapped past either end of the calendar is an invalid date, not a throw", () => {
+		// 0000-01-01 is a Saturday: its Monday is in the year before
+		expect(ganttAxisProblem("0000-01-01", "0000-01-05", { unit: "week" })).toEqual({
+			reason: "invalid-date",
+			which: "from",
+		});
+		// 9999-12-31 is a Friday: its Sunday is in the year after
+		expect(ganttAxisProblem("9999-12-27", "9999-12-31", { unit: "week" })).toEqual({
+			reason: "invalid-date",
+			which: "to",
+		});
+		// the same days are fine where nothing snaps
+		expect(ganttAxisProblem("0000-01-01", "0000-01-05")).toBe(null);
+		expect(ganttAxisProblem("9999-12-27", "9999-12-31")).toBe(null);
+	});
+
+	test("agrees with buildGanttAxis: a problem exactly where it throws", () => {
+		const windows: [string, string, "day" | "week" | "month"][] = [
+			["2026-09-01", "2026-09-05", "day"],
+			["nope", "2026-09-05", "day"],
+			["2026-09-01", "nope", "week"],
+			["2026-09-05", "2026-09-01", "month"],
+			["2020-01-01", "2030-01-01", "day"],
+			["2020-01-01", "2030-01-01", "week"],
+			["2000-01-15", "2166-08-01", "month"],
+			["2000-01-15", "2166-09-01", "month"],
+			["0000-01-01", "0000-01-05", "week"],
+			["9999-12-27", "9999-12-31", "week"],
+		];
+		for (const [from, to, unit] of windows) {
+			const problem = ganttAxisProblem(from, to, { unit });
+			const build = () => buildGanttAxis(from, to, { ...L, unit });
+			if (problem) expect(build, `${from}…${to} ${unit}`).toThrow(/^Gantt: /);
+			else expect(build, `${from}…${to} ${unit}`).not.toThrow();
+		}
+	});
+
+	test("buildGanttAxis keeps its messages", () => {
+		expect(() => buildGanttAxis("nope", "2026-09-05", L)).toThrow(
+			'Gantt: invalid "from" date: nope'
+		);
+		expect(() => buildGanttAxis("2027-01-10", "2027-01-01", L)).toThrow(
+			'Gantt: "from" (2027-01-10) is after "to" (2027-01-01)'
+		);
+		expect(() => buildGanttAxis("2020-01-01", "2030-01-01", L)).toThrow(
+			'Gantt: 3654 "day" columns for 2020-01-01…2030-01-01 exceeds the 2000 limit'
+		);
 	});
 });
 

@@ -58,6 +58,10 @@
 
 	/* Empty state area */
 	--stuic-gantt-empty-padding: 2rem 1rem;
+
+	/* Invalid — what the frame holds when the window cannot be drawn */
+	--stuic-gantt-invalid-padding: 2rem 1rem;
+	--stuic-gantt-invalid-text: var(--stuic-color-muted-foreground);
 }
 
 @layer components {
@@ -507,5 +511,21 @@
 	.stuic-gantt-empty {
 		position: relative;
 		padding: var(--stuic-gantt-empty-padding);
+	}
+
+	/* ============================================================================
+	   INVALID — the window cannot be drawn (too wide, backwards, not a date). The
+	   frame stays and holds this in place of the header and the rows: the consumer's
+	   `invalid` snippet, or the built-in message.
+	   ============================================================================ */
+
+	.stuic-gantt-invalid {
+		padding: var(--stuic-gantt-invalid-padding);
+	}
+
+	.stuic-gantt-invalid-message {
+		margin: 0;
+		text-align: center;
+		color: var(--stuic-gantt-invalid-text);
 	}
 }
