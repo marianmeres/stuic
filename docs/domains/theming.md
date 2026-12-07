@@ -138,6 +138,12 @@ Define in `:root.dark {}` selector. **No `-dark` suffix on variable names.**
 
 Enable dark mode by adding `class="dark"` to `<html>` element.
 
+`src/lib/index.css` also declares `:root.dark { color-scheme: dark; }` in `@layer base`, so what
+the browser paints itself (scrollbars, native controls, autofill, `light-dark()`, system colors)
+follows the class. It is layered so that any unlayered rule of an app overrides it. Side effects
+(page canvas, iframes) are in the [ColorScheme README](../../src/lib/components/ColorScheme/README.md#the-browsers-own-parts-color-scheme).
+Pinned by `src/lib/color-scheme-css.svelte.test.ts`.
+
 ---
 
 ## color-mix() Usage

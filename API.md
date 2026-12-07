@@ -2590,6 +2590,8 @@ stone, gray, zinc, mauve, mist, olive, taupe, blue-orange, cyan-red, cyan-slate,
 
 Dark mode is controlled by adding `class="dark"` to the `<html>` element. Theme tokens automatically switch values. No `dark:` Tailwind prefix needed.
 
+The class also sets `color-scheme: dark` (`:root.dark` in `@layer base` of the library stylesheet), so what the browser paints itself — scrollbars, native controls, autofill, `light-dark()` — is dark too. Any unlayered rule overrides it. Details and side effects (iframes): [ColorScheme](./src/lib/components/ColorScheme/README.md#the-browsers-own-parts-color-scheme).
+
 ```css
 /* Override dark mode tokens */
 :root.dark {

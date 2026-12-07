@@ -167,6 +167,16 @@ In practice:
 	input:disabled {
 		cursor: not-allowed !important;
 	}
+
+	/* The `dark` class switches the tokens (`:root.dark` in the theme CSS). This tells the
+	   browser as well, for what it paints itself: scrollbars, a textarea's resize grip,
+	   autofill, native pickers, `light-dark()` and system colors. Without it a dark page
+	   keeps all of those light (a white scrollbar in a dark modal).
+	   Layered on purpose: any unlayered rule of the app wins, whatever its specificity,
+	   e.g. `:root { color-scheme: light; }`. Light is left at the browser's `normal`. */
+	:root.dark {
+		color-scheme: dark;
+	}
 }
 
 .scrollbar-thin {

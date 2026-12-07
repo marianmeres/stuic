@@ -11,6 +11,7 @@ Hydration components and a small runtime for dark mode support. Add/remove the `
   - You call `ColorScheme.configure({ followSystem: true })`, or `ColorScheme.setPreference("system")`, or
   - You call `ColorScheme.getSystemValue()` from your own UI.
 - While following the OS and no preference is stored, the scheme tracks the OS setting **live** (e.g. scheduled dark mode at sunset repaints an open page). A stored `"light"` / `"dark"` always wins.
+- The `dark` class also sets `color-scheme: dark` on `<html>`, so what the browser paints itself (scrollbars, native controls, autofill) is dark as well. Declared in `@layer base`: any unlayered rule of yours overrides it. See [The browser's own parts](#the-browsers-own-parts-color-scheme).
 
 ## Components
 
@@ -100,6 +101,34 @@ Every `--stuic-button-group-*` token of `ButtonGroupRadio` applies (radius, padd
 | ----------------------------------------- | ---------- | --------------------------------------------- |
 | `--stuic-color-scheme-switcher-icon-size` | `1rem`     | Icon width and height                         |
 | `--stuic-color-scheme-switcher-gap`       | `0.375rem` | Gap between icon and text (with `showLabels`) |
+
+## The browser's own parts (`color-scheme`)
+
+The tokens switch on the `dark` class, but the browser draws some things itself and reads `color-scheme` for them, not the class. So the library's stylesheet declares:
+
+```css
+@layer base {
+	:root.dark {
+		color-scheme: dark;
+	}
+}
+```
+
+In dark mode that covers the scrollbars of the page and of every scrolling box, a textarea's resize grip, native controls and pickers, autofilled fields, the default focus ring, and `light-dark()` and system colors (`Canvas`, `CanvasText`, …) in your own or third-party CSS. Light mode declares nothing: the browser's `normal` is light, unless the page carries `<meta name="color-scheme" content="light dark">`.
+
+Two side effects:
+
+- **A page with no background or text color of its own turns dark.** The page's default canvas and text color follow the scheme. Set both from the tokens (`--stuic-color-background`, `--stuic-color-foreground`) and this changes nothing.
+- **Iframes lose their transparency when the schemes differ.** When an `<iframe>` element and the document inside it use different color schemes, the browser paints an opaque canvas behind that document. A transparent light embed on a dark page gets a white background: give the `<iframe>` element the embed's scheme (`iframe.my-embed { color-scheme: light; }`). The other way round, a dark stuic app embedded as a transparent iframe in a light page gets a dark background: opt out as below, or have the host set `color-scheme: dark` on its `<iframe>`.
+
+The rule sits in `@layer base`, so any unlayered rule overrides it, whatever its specificity:
+
+```css
+/* opt out: the browser's own parts stay light */
+:root {
+	color-scheme: light;
+}
+```
 
 ## Storage Key
 

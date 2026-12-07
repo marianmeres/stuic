@@ -128,6 +128,8 @@ Use `class` props or inline styles:
 
 Add `class="dark"` to the `<html>` element. All tokens switch automatically — no `dark:` Tailwind prefix needed.
 
+The class also sets `color-scheme: dark`, so scrollbars, native controls and autofill are dark too. It is declared in `@layer base`, so any unlayered rule of yours overrides it ([details and side effects](./src/lib/components/ColorScheme/README.md#the-browsers-own-parts-color-scheme)).
+
 ### Themes
 
 42 pre-built themes available (from `@marianmeres/design-tokens`). Default: `stone`.
