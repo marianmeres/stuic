@@ -12,7 +12,7 @@ A styled modal dialog with optional header and footer sections. Built on top of 
 | `classInner`   | `string`                                            | -       | CSS for inner width container                                                                                                                        |
 | `class`        | `string`                                            | -       | CSS for modal box                                                                                                                                    |
 | `classHeader`  | `string`                                            | -       | CSS for header section                                                                                                                               |
-| `classMain`    | `string`                                            | -       | CSS for main content                                                                                                                                 |
+| `classMain`    | `string`                                            | -       | CSS for main content (the scrolling body, `relative`; see [Scrolling and positioned content](#scrolling-and-positioned-content))                     |
 | `classFooter`  | `string`                                            | -       | CSS for footer section                                                                                                                               |
 | `labelledby`   | `string`                                            | -       | ARIA labelledby ID                                                                                                                                   |
 | `describedby`  | `string`                                            | -       | ARIA describedby ID                                                                                                                                  |
@@ -126,6 +126,12 @@ until the returned promise resolves, so you can await a confirm dialog.
 	<div class="p-6">Smaller modal</div>
 </Modal>
 ```
+
+## Scrolling and positioned content
+
+The body (`.main`, where `children` render) is the modal's scroll container: the header and footer stay put and a long body scrolls between them. It is also `position: relative`, so it is the containing block of what is positioned inside it. An `absolute` element with no positioned ancestor of its own is placed from the body, clipped by it, and scrolls with its content. That includes visually hidden elements (`sr-only`, a `Honeypot`): placed from the dialog's outer box instead, one far down a long body gives the dialog a second scrollbar, and that one scrolls the whole modal out of view.
+
+`classMain="static"` opts out. An `absolute` child is then placed from the dialog's box and stays put while the body scrolls (say, a close button pinned to the corner of a modal without a `header`). A visually hidden element in such a body needs a `relative` wrapper of its own.
 
 ## Responsive Behavior
 

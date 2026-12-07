@@ -140,7 +140,15 @@
 					{@render header()}
 				</div>
 			{/if}
-			<div class={twMerge("main overflow-auto flex-1", classMain)}>
+			<!--
+				`relative`: the body is the scroll container, so it is also the containing
+				block of what is positioned inside it. Without it an `absolute` element
+				with no positioned ancestor of its own (a `Honeypot`, anything `sr-only`)
+				is placed from ModalDialog's `.box`, which scrolls too: the body does not
+				clip it, and far down a long body it gives the dialog a second scrollbar
+				that scrolls the whole modal away. `classMain="static"` opts out.
+			-->
+			<div class={twMerge("main relative overflow-auto flex-1", classMain)}>
 				{@render children()}
 			</div>
 			{#if footer}
