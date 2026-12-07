@@ -350,7 +350,7 @@ The `formatMinorUnits`, `parseToMinorUnits`, and `money` helpers are exported fo
 
 #### `Calendar`
 
-Accessible month grid for picking a single date (`value`) or an inclusive range (`start` + `end`) — every value an ISO `YYYY-MM-DD` string. Roving-tabindex keyboard grid (arrows, Home/End, PageUp/PageDown ± Shift, Enter), `min` / `max` / `isDateDisabled`, several `months` side by side, `captionLayout="dropdown"` (native month + year selects), ISO week numbers, fixed 6-week height, a `renderDay` snippet, `locale` for the Intl day/month names and `t` for the UI texts (Slovak bundled). Date math from `@marianmeres/calendar-utils`. Used inside `FieldDate` / `FieldDateRange`; usable inline on its own.
+Accessible month grid for picking a single date (`value`) or an inclusive range (`start` + `end`) — every value an ISO `YYYY-MM-DD` string. Roving-tabindex keyboard grid (arrows, Home/End, PageUp/PageDown ± Shift, Enter), `min` / `max` / `isDateDisabled`, a longest range (`maxDays`: while the first pick waits, days further away are disabled like days outside `min` / `max`), several `months` side by side, `captionLayout="dropdown"` (native month + year selects), ISO week numbers, fixed 6-week height, a `renderDay` snippet, `locale` for the Intl day/month names and `t` for the UI texts (Slovak bundled). Date math from `@marianmeres/calendar-utils`. Used inside `FieldDate` / `FieldDateRange`; usable inline on its own.
 
 | Prop                     | Type                                 | Default    | Description                                                            |
 | ------------------------ | ------------------------------------ | ---------- | ---------------------------------------------------------------------- |
@@ -361,6 +361,7 @@ Accessible month grid for picking a single date (`value`) or an inclusive range 
 | `months`                 | `number`                             | `1`        | Consecutive months side by side                                        |
 | `min`, `max`             | `string \| null`                     | —          | Selectable window (inclusive); days and navigation beyond are disabled |
 | `isDateDisabled`         | `(iso, cell) => boolean`             | —          | Blackout individual days                                               |
+| `maxDays`                | `number`                             | —          | Range mode: longest range in days, both ends counted                   |
 | `weekStartsOn`           | `1..7`                               | `1`        | First day of the week (ISO, 1 = Monday)                                |
 | `locale`, `zone`         | `string`                             | browser    | Intl names / which day is "today"                                      |
 | `captionLayout`          | `"label" \| "dropdown"`              | `"label"`  | Caption text, or month + year selects                                  |
@@ -422,9 +423,10 @@ Date-range field around a range-mode `Calendar`: same trigger + dialog / `embedd
 | `nameStart`, `nameEnd` | `string`                   | —       | Hidden input names                       |
 | `format`               | `(start, end) => string`   | —       | Custom display text for a complete range |
 | `months`               | `number`                   | `2`     | Months side by side (1 below `md`)       |
+| `maxDays`              | `number`                   | —       | Longest range in days, both ends counted |
 | `onChange`             | `({ start, end }) => void` | —       | After a pick / clear through the UI      |
 
-Everything else as `FieldDate`.
+With `maxDays` the calendar stops offering days too far from the first pick, and the validator refuses a longer range that arrives some other way (`range_too_long`). Everything else as `FieldDate`.
 
 ```svelte
 <FieldDateRange

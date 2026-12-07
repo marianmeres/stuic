@@ -43,6 +43,7 @@ export const CALENDAR_MESSAGES_EN = {
 	date_before_min: "Date must be on or after {{value}}.",
 	date_after_max: "Date must be on or before {{value}}.",
 	range_incomplete: "Please select both a start and an end date.",
+	range_too_long: "The range can be at most {{value}} days.",
 };
 
 /** Every message key the calendar components may look up. */

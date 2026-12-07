@@ -9,6 +9,9 @@
 
 	A half range (start without end) is displayed ("Sep 1, 2026 – …") but fails
 	validation, whether or not the field is `required`.
+
+	`maxDays` caps the range's length: the calendar stops offering days too far from
+	the first pick, and the validator refuses a longer range written from outside.
 -->
 <script lang="ts" module>
 	import type { Snippet } from "svelte";
@@ -41,6 +44,13 @@
 		embedded?: boolean;
 		/** Close the dialog once the range is complete. Default `true`. */
 		closeOnSelect?: boolean;
+		/**
+		 * Longest range allowed, in days, both ends counted (`2026-09-01` …
+		 * `2026-09-03` is 3). Unset = no limit. The calendar disables the days that
+		 * would exceed it once the first end is picked, and the validator refuses a
+		 * longer range however it got here.
+		 */
+		maxDays?: number;
 		/** Trigger text while empty. Defaults to `t("placeholder_range")`. */
 		placeholder?: string;
 		/** Offer clearing (trailing × on the trigger / "Clear" in the embedded footer). Default `true`. */
@@ -72,8 +82,9 @@
 		disabled?: boolean;
 		/**
 		 * Validation. `false` disables the built-in guard (required / complete range /
-		 * valid ISO / min / max / disabled dates); an options object is merged with it
-		 * (your `customValidator` runs after the built-in checks pass). Default: the guard.
+		 * valid ISO / min / max / disabled dates / `maxDays`); an options object is
+		 * merged with it (your `customValidator` runs after the built-in checks pass).
+		 * Default: the guard.
 		 */
 		validate?: boolean | Omit<ValidateOptions, "setValidationResult">;
 		labelLeft?: boolean;
@@ -107,6 +118,8 @@
 		formatIsoDate,
 		formatIsoDateRange,
 		normalizeIsoDate,
+		normalizeMaxDays,
+		rangeLengthIso,
 	} from "../Calendar/iso-date.js";
 	import FieldDateShell from "./_internal/FieldDateShell.svelte";
 
@@ -117,6 +130,7 @@
 		nameEnd,
 		embedded = false,
 		closeOnSelect = true,
+		maxDays,
 		placeholder,
 		clearable = true,
 		locale,
@@ -182,6 +196,7 @@
 	let _end = $derived(normalizeIsoDate(end));
 	let _min = $derived(normalizeIsoDate(min));
 	let _max = $derived(normalizeIsoDate(max));
+	let _maxDays = $derived(normalizeMaxDays(maxDays));
 
 	// Submitted values: the normalized dates, or the raw (unparseable) input so the
 	// validator can flag it instead of silently submitting "".
@@ -217,7 +232,7 @@
 	}
 
 	// Built-in guard (hidden inputs never validate natively): required, a complete
-	// range, valid ISO dates, min / max, disabled dates. Consumer opts are honored:
+	// range, valid ISO dates, min / max, disabled dates, maxDays. Consumer opts are honored:
 	// `false` disables; an object is merged (its customValidator runs after the guard).
 	const validateOpts = $derived.by<
 		boolean | Omit<ValidateOptions, "setValidationResult">
@@ -249,6 +264,10 @@
 					if (isDateDisabled?.(iso, dayCellOf(iso, { zone, weekendDays }))) {
 						return t("date_disabled");
 					}
+				}
+				// the picker never offers such a range; one written from outside can be
+				if (_maxDays && rangeLengthIso(sIso, eIso) > _maxDays) {
+					return t("range_too_long", { value: _maxDays });
 				}
 				return custom.customValidator?.(val, ctx, el) || "";
 			},
@@ -349,6 +368,7 @@
 		months={effectiveMonths}
 		{min}
 		{max}
+		{maxDays}
 		{isDateDisabled}
 		{weekStartsOn}
 		{weekendDays}

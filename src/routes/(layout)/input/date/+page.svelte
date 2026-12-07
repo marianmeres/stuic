@@ -20,6 +20,9 @@
 	let embStart = $state<IsoDate | null>(addDaysIso(today, 3));
 	let embEnd = $state<IsoDate | null>(addDaysIso(today, 6));
 	let manual = $state<IsoDate | null>(null);
+	let shortStart = $state<IsoDate | null>(null);
+	let shortEnd = $state<IsoDate | null>(null);
+	let shortField = $state<FieldDateRange>();
 	let external = $state<IsoDate | null>(null);
 	let dob = $state<IsoDate | null>(null);
 	let sk = $state<IsoDate | null>(null);
@@ -126,6 +129,48 @@
 			showToday
 		/>
 		<div class="text-sm font-mono p-3 rounded bg-black/5">{manual ?? "null"}</div>
+	</section>
+
+	<section class="space-y-4">
+		<h2 class="text-xl font-semibold">Longest range (<code>maxDays</code>)</h2>
+		<p class="text-sm opacity-60">
+			<code>maxDays={"{7}"}</code>: once the first day is picked, the calendar stops
+			offering days that would make the range longer than 7 (both ends counted). A longer
+			range can still arrive from outside (a link, a restored form). The picker shows it
+			as it is, and the validator refuses it.
+		</p>
+		<FieldDateRange
+			bind:this={shortField}
+			bind:start={shortStart}
+			bind:end={shortEnd}
+			label="Report period"
+			description="At most 7 days"
+			nameStart="short_from"
+			nameEnd="short_to"
+			maxDays={7}
+		/>
+		<div class="flex flex-wrap gap-2">
+			<button
+				type="button"
+				class="px-3 py-2 border rounded hover:bg-black/5"
+				onclick={() => {
+					shortStart = today;
+					shortEnd = addDaysIso(today, 29);
+				}}
+			>
+				Load a 30-day range
+			</button>
+			<button
+				type="button"
+				class="px-3 py-2 border rounded hover:bg-black/5"
+				onclick={() => shortField?.validate()}
+			>
+				Validate
+			</button>
+		</div>
+		<div class="text-sm font-mono p-3 rounded bg-black/5">
+			{shortStart ?? "null"} → {shortEnd ?? "null"}
+		</div>
 	</section>
 
 	<section class="space-y-4">

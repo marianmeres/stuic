@@ -1113,6 +1113,9 @@ Values are ISO `YYYY-MM-DD` strings (`null` = empty). The `name` (`nameStart` /
 	nameEnd="to"
 />
 
+<!-- at most 31 days: the picker stops offering days further from the first pick -->
+<FieldDateRange bind:start={from} bind:end={to} label="Report period" maxDays={31} />
+
 <!-- inline, with a dropdown caption to reach far-away years -->
 <FieldDate
 	bind:value={dob}
@@ -1137,6 +1140,7 @@ Field-specific:
 | `format`        | `(iso) => string`  | `(start, end) => string`                | Custom trigger text (wins over `formatOptions`)              |
 | `months`        | default `1`        | default `2` (collapses to 1 below `md`) | Months side by side in the calendar                          |
 | `closeOnSelect` | close after a pick | close once the range is complete        | Default `true`; `false` keeps the dialog open + adds "Done"  |
+| `maxDays`       | -                  | `number`                                | Longest range in days, both ends counted. Unset = no limit   |
 
 Shared:
 
@@ -1170,6 +1174,14 @@ rejects a half range (a start without an end) **whether or not** it is `required
 messages go through `t` and format the bound with the field's own display format
 ("Date must be on or after Feb 5, 2026."). A consumer `customValidator` runs after the
 guard passes.
+
+`maxDays` on the range field caps the range's length, in whole days with both ends
+counted (so `GANTT_MAX_COLUMNS` can be passed straight through for a day chart). It
+works in two places. The calendar, once the first end is picked, disables the days that
+would make the range longer, so the picker cannot produce one. The validator refuses a
+longer range that got into `start` / `end` some other way (a URL, a restored form) with
+`range_too_long`. The range is never shortened for the user. Pass it as the field's own
+prop: through `calendarProps` it would reach the calendar but not the validator.
 
 Loose input is tolerated on the way in: `"2026-09-02T10:00:00Z"` or a `Date` are reduced
 to their calendar date (the date portion **as written**, never shifted through a zone).

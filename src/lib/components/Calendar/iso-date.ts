@@ -140,6 +140,16 @@ export function rangeLengthIso(start: IsoDate, end: IsoDate): number {
 	return Math.abs(daysBetweenIso(start, end)) + 1;
 }
 
+/**
+ * A `maxDays` prop as a usable limit: whole days, at least 1. Anything else (unset,
+ * zero, negative, not a finite number) is `null`, which means no limit.
+ */
+export function normalizeMaxDays(maxDays: unknown): number | null {
+	return typeof maxDays === "number" && Number.isFinite(maxDays) && maxDays >= 1
+		? Math.floor(maxDays)
+		: null;
+}
+
 /** Inclusive `start <= iso <= end`. */
 export function isWithinRange(iso: IsoDate, start: IsoDate, end: IsoDate): boolean {
 	return compareIso(iso, start) >= 0 && compareIso(iso, end) <= 0;

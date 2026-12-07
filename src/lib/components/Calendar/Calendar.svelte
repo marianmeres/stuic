@@ -12,7 +12,9 @@
 
 	Range selection: first pick is the anchor, second completes (order-agnostic —
 	an earlier second pick becomes the start), a third pick starts over. While an
-	anchor waits, hovered (mouse) / focused (keyboard) days preview the range.
+	anchor waits, hovered (mouse) / focused (keyboard) days preview the range, and
+	with `maxDays` the days too far from it are disabled like days outside
+	`min` / `max`.
 
 	The component is presentation-agnostic: `FieldDate` / `FieldDateRange` embed it
 	in a field or a dialog; it can equally sit inline on a page.
@@ -86,6 +88,14 @@
 		max?: IsoDate | null;
 		/** Disable individual days (blackout dates, weekends, …). */
 		isDateDisabled?: (iso: IsoDate, cell: DayCell) => boolean;
+		/**
+		 * Longest range that may be picked, in days, both ends counted
+		 * (`2026-09-01` … `2026-09-03` is 3). Range mode only; unset = no limit.
+		 * While the first pick waits for the second, the days that would make the
+		 * range longer are disabled like days outside `min` / `max`. A range written
+		 * from outside is not checked here (`FieldDateRange` validates it).
+		 */
+		maxDays?: number;
 		/** First day of the week, ISO numbering: 1 = Monday (default) … 7 = Sunday. */
 		weekStartsOn?: Weekday;
 		/** Days flagged as weekend (`data-weekend`). Default `[6, 7]`. */
@@ -163,6 +173,7 @@
 		addMonthsIso,
 		buildMonthGrid,
 		clampIso,
+		compareIso,
 		compareYearMonth,
 		firstOfMonth,
 		formatIsoDateLong,
@@ -171,6 +182,7 @@
 		isWithinBounds,
 		isWithinRange,
 		normalizeIsoDate,
+		normalizeMaxDays,
 		orderedRange,
 		todayIso,
 		weekdayColumn,
@@ -187,6 +199,7 @@
 		min = null,
 		max = null,
 		isDateDisabled,
+		maxDays,
 		weekStartsOn = 1,
 		weekendDays,
 		locale,
@@ -232,6 +245,28 @@
 	// the first pick of a range, waiting for the second
 	let anchor = $derived(mode === "range" && _start && !_end ? _start : null);
 	let hasSelection = $derived(mode === "single" ? !!_value : !!(_start || _end));
+
+	// `maxDays` around a waiting anchor: the days a second pick may land on without
+	// making the range longer. An end that leaves the four-digit years is no bound.
+	let _maxDays = $derived(mode === "range" ? normalizeMaxDays(maxDays) : null);
+	let span = $derived.by((): [IsoDate | null, IsoDate | null] | null => {
+		if (!anchor || !_maxDays) return null;
+		const reach = _maxDays - 1;
+		return [
+			normalizeIsoDate(addDaysIso(anchor, -reach)),
+			normalizeIsoDate(addDaysIso(anchor, reach)),
+		];
+	});
+	// What a pick may land on: `min` / `max`, tightened by the span while it applies.
+	// Navigation and the year list keep following `min` / `max` alone.
+	let pickMin = $derived.by(() => {
+		const lo = span?.[0];
+		return _min && lo ? (compareIso(_min, lo) > 0 ? _min : lo) : (_min ?? lo ?? null);
+	});
+	let pickMax = $derived.by(() => {
+		const hi = span?.[1];
+		return _max && hi ? (compareIso(_max, hi) < 0 ? _max : hi) : (_max ?? hi ?? null);
+	});
 
 	let _months = $derived(Math.max(1, Math.floor(months) || 1));
 
@@ -341,7 +376,7 @@
 	}
 
 	async function focusDay(iso: IsoDate) {
-		iso = clampIso(iso, _min, _max);
+		iso = clampIso(iso, pickMin, pickMax);
 		focusedIso = iso;
 		ensureVisible(iso);
 		await tick();
@@ -412,7 +447,7 @@
 	function isDayDisabled(cell: DayCell): boolean {
 		return (
 			disabled ||
-			!isWithinBounds(cell.iso, _min, _max) ||
+			!isWithinBounds(cell.iso, pickMin, pickMax) ||
 			!!isDateDisabled?.(cell.iso, cell)
 		);
 	}
@@ -451,10 +486,12 @@
 		}
 	}
 
-	// Range preview: anchor → hovered (mouse) or focused (keyboard) day.
+	// Range preview: anchor → hovered (mouse) or focused (keyboard) day. It stops at
+	// the `maxDays` limit, so the band never promises a range the click would refuse.
 	let previewRange = $derived.by((): [IsoDate, IsoDate] | null => {
 		if (!anchor) return null;
-		const other = hoverIso ?? focusedIso;
+		let other = hoverIso ?? focusedIso;
+		if (other && span) other = clampIso(other, span[0], span[1]);
 		if (!other || other === anchor) return null;
 		return orderedRange(anchor, other);
 	});

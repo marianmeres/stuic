@@ -45,4 +45,6 @@ export const CALENDAR_MESSAGES_SK: CalendarMessages = {
 	date_before_min: "Dátum musí byť najskôr {{value}}.",
 	date_after_max: "Dátum musí byť najneskôr {{value}}.",
 	range_incomplete: "Vyberte, prosím, začiatok aj koniec obdobia.",
+	// worded around the count, so it reads right for 1, 2-4 and 5+ days alike
+	range_too_long: "Obdobie je príliš dlhé (najviac dní: {{value}}).",
 };

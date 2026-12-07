@@ -20,6 +20,8 @@
 	let twoEnd = $state<IsoDate | null>(null);
 	let dob = $state<IsoDate | null>("1990-06-15");
 	let bounded = $state<IsoDate | null>(null);
+	let weekStart = $state<IsoDate | null>(null);
+	let weekEnd = $state<IsoDate | null>(null);
 	let events = $state<IsoDate | null>(null);
 	let view = $state<YearMonth>({ year: 2026, month: 1 });
 	let sk = $state<IsoDate | null>(null);
@@ -156,6 +158,28 @@
 		/>
 		<div class="text-sm font-mono p-3 rounded bg-black/5 mt-4">
 			value: {bounded ?? "null"}
+		</div>
+	</section>
+
+	<hr class="border-neutral-200 dark:border-neutral-700" />
+
+	<section>
+		<h2 class="text-xl font-semibold mb-2">Longest range (<code>maxDays</code>)</h2>
+		<p class="text-sm text-neutral-500 mb-4">
+			<code>maxDays={"{7}"}</code>: any day can start a range. Once it is picked, the days
+			that would make the range longer than 7 (both ends counted) are disabled on either
+			side, the arrow keys stop at the last day allowed, and the hover preview stops there
+			too.
+		</p>
+		<Calendar
+			mode="range"
+			bind:start={weekStart}
+			bind:end={weekEnd}
+			maxDays={7}
+			showClear
+		/>
+		<div class="text-sm font-mono p-3 rounded bg-black/5 mt-4">
+			{weekStart ?? "null"} → {weekEnd ?? "null"}
 		</div>
 	</section>
 

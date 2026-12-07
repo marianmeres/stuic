@@ -232,6 +232,58 @@ test("validate: min / max / invalid apply to both ends, in the field's locale", 
 	expect(reversed.component.validate()?.valid).toBe(false);
 });
 
+test("validate: maxDays refuses a longer range before a custom validator sees it", async () => {
+	const customValidator = vi.fn(() => "");
+	// Feb 1 … Mar 2 is 30 days, written from outside (the picker would not offer it)
+	const long = await render(FieldDateRange, {
+		label: "Stay",
+		start: "2026-02-01",
+		end: "2026-03-02",
+		maxDays: 7,
+		validate: { customValidator },
+	});
+	expect(long.component.validate()?.message).toBe("The range can be at most 7 days.");
+	expect(customValidator).not.toHaveBeenCalled();
+	// exactly the limit, both ends counted, is fine
+	const exact = await render(FieldDateRange, {
+		label: "Stay",
+		start: "2026-02-10",
+		end: "2026-02-16",
+		maxDays: 7,
+		validate: { customValidator },
+	});
+	expect(exact.component.validate()?.valid).toBe(true);
+	expect(customValidator).toHaveBeenCalledOnce();
+	// one day more is not
+	const over = await render(FieldDateRange, {
+		label: "Stay",
+		start: "2026-02-10",
+		end: "2026-02-17",
+		maxDays: 7,
+	});
+	expect(over.component.validate()?.valid).toBe(false);
+});
+
+test("maxDays reaches the calendar: days too far from the first pick are not offered", async () => {
+	const onChange = vi.fn();
+	const { container } = await render(FieldDateRange, {
+		label: "Stay",
+		embedded: true,
+		maxDays: 7,
+		calendarProps: { view: { year: 2026, month: 2 } },
+		onChange,
+	});
+	await page.elementLocator(dayIn(container, "2026-02-10")!).click();
+	await expect
+		.poll(() => dayIn(container, "2026-02-17")?.getAttribute("aria-disabled"))
+		.toBe("true");
+	expect(dayIn(container, "2026-02-16")?.hasAttribute("aria-disabled")).toBe(false);
+	dayIn(container, "2026-02-17")!.click();
+	expect(onChange).toHaveBeenCalledTimes(1);
+	await page.elementLocator(dayIn(container, "2026-02-16")!).click();
+	expect(onChange).toHaveBeenLastCalledWith({ start: "2026-02-10", end: "2026-02-16" });
+});
+
 test("validate: a pick re-runs validation so the inline message clears", async () => {
 	const screen = await render(FieldDateRange, {
 		label: "Stay",

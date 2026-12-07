@@ -550,3 +550,142 @@ test("range: Clear resets both ends", async () => {
 		.poll(() => screen.container.querySelectorAll("td[data-in-range]").length)
 		.toBe(0);
 });
+
+// ---- range + maxDays --------------------------------------------------------
+
+const off = (c: HTMLElement, iso: string) =>
+	day(c, iso)?.getAttribute("aria-disabled") === "true";
+const anyOff = (c: HTMLElement) => days(c).some((b) => b.hasAttribute("aria-disabled"));
+
+test("range + maxDays: a waiting anchor disables the days that would make the range longer", async () => {
+	const onRangeChange = vi.fn();
+	const { container } = await render(Calendar, {
+		view: FEB,
+		mode: "range",
+		maxDays: 7,
+		onRangeChange,
+	});
+	// no anchor: any day may start a range
+	expect(anyOff(container)).toBe(false);
+
+	await page.elementLocator(day(container, "2026-02-10")!).click();
+	// 7 days, both ends counted: the 4th and the 16th are the furthest ends
+	await expect.poll(() => off(container, "2026-02-17")).toBe(true);
+	expect(off(container, "2026-02-03")).toBe(true);
+	expect(off(container, "2026-02-01")).toBe(true);
+	expect(off(container, "2026-02-28")).toBe(true);
+	expect(off(container, "2026-02-04")).toBe(false);
+	expect(off(container, "2026-02-16")).toBe(false);
+	expect(off(container, "2026-02-10")).toBe(false);
+
+	// a refused day is not a pick
+	day(container, "2026-02-17")!.click();
+	expect(onRangeChange).toHaveBeenCalledTimes(1);
+
+	// the furthest allowed day completes the range, and the limit goes with the anchor
+	await page.elementLocator(day(container, "2026-02-16")!).click();
+	expect(onRangeChange).toHaveBeenLastCalledWith({
+		start: "2026-02-10",
+		end: "2026-02-16",
+		complete: true,
+	});
+	await expect.poll(() => anyOff(container)).toBe(false);
+});
+
+test("range + maxDays: the limit counts backwards too, and a preset start is an anchor", async () => {
+	const onRangeChange = vi.fn();
+	const { container } = await render(Calendar, {
+		view: FEB,
+		mode: "range",
+		start: "2026-02-10",
+		maxDays: 7,
+		onRangeChange,
+	});
+	// disabled from the first render: the preset start already waits for its end
+	expect(off(container, "2026-02-03")).toBe(true);
+	expect(off(container, "2026-02-17")).toBe(true);
+	await page.elementLocator(day(container, "2026-02-04")!).click();
+	expect(onRangeChange).toHaveBeenLastCalledWith({
+		start: "2026-02-04",
+		end: "2026-02-10",
+		complete: true,
+	});
+});
+
+test("range + maxDays: min / max still apply inside the limit", async () => {
+	const { container } = await render(Calendar, {
+		view: FEB,
+		mode: "range",
+		start: "2026-02-10",
+		min: "2026-02-08",
+		maxDays: 7,
+	});
+	expect(off(container, "2026-02-07")).toBe(true); // inside the span, before min
+	expect(off(container, "2026-02-08")).toBe(false);
+	expect(off(container, "2026-02-16")).toBe(false);
+	expect(off(container, "2026-02-17")).toBe(true);
+});
+
+test("range + maxDays: keyboard stepping from the anchor stops at the limit", async () => {
+	const onRangeChange = vi.fn();
+	const { container } = await render(Calendar, {
+		view: FEB,
+		mode: "range",
+		maxDays: 7,
+		onRangeChange,
+	});
+	day(container, "2026-02-10")!.focus();
+	await userEvent.keyboard("{Enter}");
+	await userEvent.keyboard("{ArrowDown}"); // a week on would be the 17th
+	await expect.poll(focusedIso).toBe("2026-02-16");
+	await userEvent.keyboard("{ArrowRight}");
+	await expect.poll(focusedIso).toBe("2026-02-16");
+	await userEvent.keyboard("{PageUp}"); // a month back, stopped at the other end
+	await expect.poll(focusedIso).toBe("2026-02-04");
+	await userEvent.keyboard("{ArrowLeft}");
+	await expect.poll(focusedIso).toBe("2026-02-04");
+	expect(caption(container)).toBe(formatYearMonth(FEB));
+	await userEvent.keyboard("{Enter}");
+	expect(onRangeChange).toHaveBeenLastCalledWith({
+		start: "2026-02-04",
+		end: "2026-02-10",
+		complete: true,
+	});
+});
+
+test("range + maxDays: the preview stops at the limit", async () => {
+	const { container } = await render(Calendar, {
+		view: FEB,
+		mode: "range",
+		maxDays: 7,
+	});
+	await page.elementLocator(day(container, "2026-02-10")!).click();
+	await page.elementLocator(day(container, "2026-02-20")!).hover();
+	await expect.poll(() => container.querySelectorAll("td[data-preview]").length).toBe(7);
+	expect(day(container, "2026-02-16")?.closest("td")?.hasAttribute("data-band-end")).toBe(
+		true
+	);
+	expect(day(container, "2026-02-20")?.closest("td")?.hasAttribute("data-preview")).toBe(
+		false
+	);
+	// and backwards
+	await page.elementLocator(day(container, "2026-02-01")!).hover();
+	await expect.poll(() => container.querySelectorAll("td[data-preview]").length).toBe(7);
+	expect(
+		day(container, "2026-02-04")?.closest("td")?.hasAttribute("data-band-start")
+	).toBe(true);
+});
+
+test("maxDays is range-only, and a value that is no limit is ignored", async () => {
+	const single = await render(Calendar, { view: FEB, value: "2026-02-10", maxDays: 3 });
+	expect(anyOff(single.container)).toBe(false);
+	for (const maxDays of [0, -5, NaN, Infinity]) {
+		const range = await render(Calendar, {
+			view: FEB,
+			mode: "range",
+			start: "2026-02-10",
+			maxDays,
+		});
+		expect(anyOff(range.container), `maxDays=${maxDays}`).toBe(false);
+	}
+});

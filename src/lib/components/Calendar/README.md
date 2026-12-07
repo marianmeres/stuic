@@ -11,7 +11,8 @@ day / month names from `Intl` via `locale`.
 - **Single or range** selection (`mode`), with hover / keyboard range preview
 - **Full keyboard grid** (APG date-picker pattern): roving tabindex, arrows, Home/End,
   PageUp/PageDown (± Shift), Enter/Space
-- **Bounds and blackouts**: `min` / `max` / `isDateDisabled`
+- **Bounds and blackouts**: `min` / `max` / `isDateDisabled`, and a longest range
+  (`maxDays`)
 - **Navigation**: prev/next, or native month + year selects (`captionLayout="dropdown"`)
 - **Multiple months** side by side, fixed 6-week height, ISO week numbers
 - **Localized** (`locale` for names, `t` for UI texts; Slovak bundled), announced
@@ -42,6 +43,9 @@ day / month names from `Intl` via `locale`.
 	max={addDaysIso(todayIso(), 90)}
 />
 
+<!-- a range of at most 7 days -->
+<Calendar mode="range" bind:start bind:end maxDays={7} />
+
 <!-- date of birth: dropdown caption -->
 <Calendar
 	bind:value={dob}
@@ -65,6 +69,7 @@ day / month names from `Intl` via `locale`.
 | `months`          | `number`                           | `1`        | Consecutive months rendered side by side (they wrap on narrow containers)                            |
 | `min`, `max`      | `string \| null`                   | -          | Earliest / latest selectable date (inclusive); days and navigation beyond are disabled               |
 | `isDateDisabled`  | `(iso, cell: DayCell) => boolean`  | -          | Disable individual days (blackouts, weekends, …). They stay keyboard-reachable, never selectable     |
+| `maxDays`         | `number`                           | -          | Longest range in days, both ends counted (range mode) — see [Range selection](#range-selection)      |
 | `weekStartsOn`    | `1 \| 2 \| … \| 7`                 | `1`        | First day of the week, ISO numbering (1 = Monday … 7 = Sunday)                                       |
 | `weekendDays`     | `Weekday[]`                        | `[6, 7]`   | Days flagged `data-weekend`                                                                          |
 | `locale`          | `string`                           | browser    | BCP 47 locale of the day / month names and the spoken day labels                                     |
@@ -113,6 +118,15 @@ The first pick is the **anchor**, the second completes the range — in either o
 earlier second pick becomes the start). A third pick starts over. While an anchor waits,
 the hovered (mouse) or focused (keyboard) day previews the range. A `start` passed in
 without an `end` is treated as a waiting anchor, so one more pick completes it.
+
+`maxDays` limits how long the range may be, counted in whole days with both ends
+included (`2026-09-01` … `2026-09-03` is 3 days). With no anchor every day can start a
+range. While an anchor waits, a day more than `maxDays - 1` days from it, on either
+side, is treated like a day outside `min` / `max`: `aria-disabled`, not clickable, and
+keyboard stepping stops at the last day allowed. The preview stops there too. The limit
+only shapes what can be picked: a longer range written into `start` / `end` from
+outside is shown as it is, and `FieldDateRange` is what validates it. A value below 1
+or not a finite number means no limit.
 
 ## Snippets
 
@@ -163,7 +177,8 @@ The grid is a single tab stop (roving tabindex on the day buttons):
 | `Enter` / `Space`           | Select the focused day                                    |
 
 Stepping past the visible months navigates the view; stepping is clamped to `min` /
-`max`. Disabled days are focusable (so the grid stays navigable) but cannot be selected.
+`max`, and in range mode to the `maxDays` reach of a waiting anchor. Disabled days are
+focusable (so the grid stays navigable) but cannot be selected.
 
 ## Accessibility
 
@@ -223,6 +238,7 @@ messages — goes through `t`. English is built in; Slovak ships bundled and opt
 | `date_disabled`                            | This date is not available.                                 | Field validation (`isDateDisabled`)    |
 | `date_before_min` / `date_after_max`       | Date must be on or after/before {{value}}.                  | Field validation (`min` / `max`)       |
 | `range_incomplete`                         | Please select both a start and an end date.                 | `FieldDateRange` validation            |
+| `range_too_long`                           | The range can be at most {{value}} days.                    | `FieldDateRange` (`maxDays`)           |
 
 ## CSS Variables
 
