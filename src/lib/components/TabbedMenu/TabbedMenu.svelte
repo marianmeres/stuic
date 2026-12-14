@@ -97,6 +97,13 @@
 		{}
 	);
 
+	// The one tab in the tab order (roving tabindex): the selected one, or the first
+	// enabled one when `value` matches no item, so that Tab can enter any bar that has a
+	// tab to offer.
+	let tabStopId = $derived(
+		(items.find((i) => i.id === value) ?? items.find((i) => !i.disabled && !disabled))?.id
+	);
+
 	// A click on a link that the browser takes elsewhere: a new tab or window, a download.
 	function isModifiedClick(e: MouseEvent) {
 		return e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
@@ -180,7 +187,7 @@
 				role: "tab",
 				["aria-selected"]: value === item.id,
 				["aria-disabled"]: item.disabled || disabled || undefined,
-				tabindex: value === item.id ? 0 : -1,
+				tabindex: tabStopId === item.id ? 0 : -1,
 				class: getTabClass(item),
 				onclick: (e: MouseEvent) => handleClick(e, item),
 				onkeydown: (e: KeyboardEvent) => handleKeydown(e, item),

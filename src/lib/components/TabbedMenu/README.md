@@ -133,6 +133,7 @@ Override to customize appearance:
 
 ## Keyboard Navigation
 
+- `Tab` - Enter the bar at the selected tab, or at the first enabled one when none is selected
 - `ArrowRight` / `ArrowDown` - Move to next tab
 - `ArrowLeft` / `ArrowUp` - Move to previous tab
 - `Home` - Move to first tab

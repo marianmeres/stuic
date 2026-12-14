@@ -372,3 +372,80 @@ test("a disabled anchor tab's link is not followed: click, Enter, Space", async 
 
 	expect(onSelect).not.toHaveBeenCalled();
 });
+
+// ---------------------------------------------------------------------------
+// The tab stop
+//
+// One tab is in the tab order (roving tabindex): the selected one, or the first
+// enabled one when `value` matches no item. Tab is pressed for real, from a button
+// placed before the bar.
+// ---------------------------------------------------------------------------
+
+async function tabInto(): Promise<Element | null> {
+	const before = document.createElement("button");
+	before.textContent = "before";
+	document.body.prepend(before);
+	try {
+		before.focus();
+		await userEvent.keyboard("{Tab}");
+		return document.activeElement;
+	} finally {
+		before.remove();
+	}
+}
+
+const tabStops = (container: HTMLElement) =>
+	[...container.querySelectorAll("[role='tab'][tabindex='0']")].map(
+		(el) => el.textContent
+	);
+
+test("with no value, Tab enters the bar at the first enabled tab", async () => {
+	const screen = await render(TabbedMenu, {
+		items: [
+			{ id: "a", label: "Tab A", disabled: true },
+			{ id: "b", label: "Tab B" },
+			{ id: "c", label: "Tab C" },
+		],
+	});
+
+	expect(await tabInto()).toBe(screen.getByRole("tab", { name: "Tab B" }).element());
+	expect(tabStops(screen.container)).toEqual(["Tab B"]);
+});
+
+test("with a value that matches no item, Tab enters the bar at the first enabled tab", async () => {
+	const screen = await render(TabbedMenu, { items, value: "gone" });
+
+	expect(await tabInto()).toBe(screen.getByRole("tab", { name: "Tab A" }).element());
+	expect(tabStops(screen.container)).toEqual(["Tab A"]);
+});
+
+test("the selected tab is the tab stop, a disabled one included", async () => {
+	const screen = await render(TabbedMenu, { items, value: "b" });
+	expect(await tabInto()).toBe(screen.getByRole("tab", { name: "Tab B" }).element());
+	expect(tabStops(screen.container)).toEqual(["Tab B"]);
+
+	await screen.rerender({ value: "c" });
+	expect(await tabInto()).toBe(screen.getByRole("tab", { name: "Tab C" }).element());
+	expect(tabStops(screen.container)).toEqual(["Tab C"]);
+});
+
+test("selecting a tab moves the tab stop to it", async () => {
+	const screen = await render(TabbedMenu, { items });
+	const tabB = screen.getByRole("tab", { name: "Tab B" });
+
+	await tabInto();
+	await userEvent.keyboard("{ArrowRight}{Enter}");
+
+	await expect.element(tabB).toHaveAttribute("aria-selected", "true");
+	expect(tabStops(screen.container)).toEqual(["Tab B"]);
+	expect(await tabInto()).toBe(tabB.element());
+});
+
+test("a bar with no enabled tab and no selection is skipped by Tab", async () => {
+	const screen = await render(TabbedMenu, { items, disabled: true });
+
+	const focused = await tabInto();
+
+	expect(screen.container.contains(focused)).toBe(false);
+	expect(tabStops(screen.container)).toEqual([]);
+});
