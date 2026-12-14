@@ -1,6 +1,6 @@
 # TabbedMenu
 
-A horizontal tab navigation component built on semantic `ul/li` markup with ARIA accessibility support.
+A tab navigation component, horizontal or vertical, built on semantic `ul/li` markup with ARIA accessibility support.
 
 ## Usage
 
@@ -18,31 +18,37 @@ A horizontal tab navigation component built on semantic `ul/li` markup with ARIA
 </script>
 
 <TabbedMenu {items} bind:value={activeTab} />
+
+<!-- The tabs in a column -->
+<TabbedMenu {items} bind:value={activeTab} orientation="vertical" />
 ```
 
 ## Props
 
-| Prop                  | Type                             | Default     | Description                                   |
-| --------------------- | -------------------------------- | ----------- | --------------------------------------------- |
-| `items`               | `TabbedMenuItem[]`               | required    | Array of tab items                            |
-| `value`               | `string \| number`               | `undefined` | Active tab id (bindable)                      |
-| `disabled`            | `boolean`                        | `false`     | Disable all tabs                              |
-| `onSelect`            | `(item: TabbedMenuItem) => void` | `undefined` | Callback when tab is selected                 |
-| `locale`              | `string \| string[]`             | `undefined` | Locale (or chain) for `MaybeLocalized` labels |
-| `class`               | `string`                         | `undefined` | Class for the `ul` wrapper                    |
-| `classItem`           | `string`                         | `undefined` | Class for each `li` element                   |
-| `classButton`         | `string`                         | `undefined` | Class for tab buttons                         |
-| `classButtonActive`   | `string`                         | `undefined` | Additional class for active tab               |
-| `classButtonDisabled` | `string`                         | `undefined` | Additional class for disabled tabs            |
-| `unstyled`            | `boolean`                        | `false`     | Skip default styling                          |
-| `el`                  | `HTMLUListElement`               | `undefined` | Element reference (bindable)                  |
+| Prop                  | Type                             | Default        | Description                                   |
+| --------------------- | -------------------------------- | -------------- | --------------------------------------------- |
+| `items`               | `TabbedMenuItem[]`               | required       | Array of tab items                            |
+| `value`               | `string \| number`               | `undefined`    | Active tab id (bindable)                      |
+| `disabled`            | `boolean`                        | `false`        | Disable all tabs                              |
+| `onSelect`            | `(item: TabbedMenuItem) => void` | `undefined`    | Callback when tab is selected                 |
+| `orientation`         | `"horizontal" \| "vertical"`     | `"horizontal"` | Tabs in a row, or in a column                 |
+| `locale`              | `string \| string[]`             | `undefined`    | Locale (or chain) for `MaybeLocalized` labels |
+| `class`               | `string`                         | `undefined`    | Class for the `ul` wrapper                    |
+| `classItem`           | `string`                         | `undefined`    | Class for each `li` element                   |
+| `classButton`         | `string`                         | `undefined`    | Class for tab buttons                         |
+| `classButtonActive`   | `string`                         | `undefined`    | Additional class for active tab               |
+| `classButtonDisabled` | `string`                         | `undefined`    | Additional class for disabled tabs            |
+| `unstyled`            | `boolean`                        | `false`        | Skip default styling                          |
+| `el`                  | `HTMLUListElement`               | `undefined`    | Element reference (bindable)                  |
+
+Any other attribute goes to the `ul` element.
 
 ## TabbedMenuItem Interface
 
 ```typescript
 interface TabbedMenuItem {
 	id: string | number;
-	label: THC; // Text, HTML, Component, or Snippet
+	label: THC | MaybeLocalized; // Text, HTML, Component or Snippet, or a locale-keyed record
 	disabled?: boolean;
 	class?: string;
 	data?: Record<string, any>;
@@ -51,6 +57,9 @@ interface TabbedMenuItem {
 	href?: string; // Render as anchor instead of button
 }
 ```
+
+A `label` that is a locale-keyed record (`{ en: "Home", sk: "Domov" }`) is resolved with the
+`locale` prop.
 
 ## Item `onSelect` and Anchor Tabs
 
@@ -96,21 +105,25 @@ tab" and "copy link address" work on it:
 
 Override to customize appearance:
 
-| Variable                                 | Default                          | Description                     |
-| ---------------------------------------- | -------------------------------- | ------------------------------- |
-| `--stuic-tabbed-menu-tab-bg`             | `--stuic-color-muted`            | Tab background                  |
-| `--stuic-tabbed-menu-tab-text`           | `--stuic-color-muted-foreground` | Tab text color                  |
-| `--stuic-tabbed-menu-tab-bg-active`      | `--stuic-color-surface`          | Active tab background           |
-| `--stuic-tabbed-menu-tab-text-active`    | `--stuic-color-foreground`       | Active tab text color           |
-| `--stuic-tabbed-menu-border`             | `--stuic-color-border`           | Border color                    |
-| `--stuic-tabbed-menu-border-active`      | `--stuic-color-primary`          | Active tab border color         |
-| `--stuic-tabbed-menu-gap`                | `calc(var(--spacing) * 1)`       | Gap between tabs                |
-| `--stuic-tabbed-menu-radius`             | `var(--radius-md)`               | Tab border radius (top corners) |
-| `--stuic-tabbed-menu-padding-x`          | `calc(var(--spacing) * 4)`       | Horizontal padding              |
-| `--stuic-tabbed-menu-padding-y`          | `calc(var(--spacing) * 2)`       | Vertical padding                |
-| `--stuic-tabbed-menu-transition`         | `150ms`                          | Transition duration             |
-| `--stuic-tabbed-menu-font-weight-active` | `var(--font-weight-medium)`      | Active tab font weight          |
-| `--stuic-tabbed-menu-item-max-width`     | `10rem`                          | Max width per tab item          |
+| Variable                                 | Default                            | Description             |
+| ---------------------------------------- | ---------------------------------- | ----------------------- |
+| `--stuic-tabbed-menu-tab-bg`             | `--stuic-color-surface`            | Tab background          |
+| `--stuic-tabbed-menu-tab-text`           | `--stuic-color-surface-foreground` | Tab text color          |
+| `--stuic-tabbed-menu-tab-bg-active`      | `--stuic-color-primary`            | Active tab background   |
+| `--stuic-tabbed-menu-tab-text-active`    | `--stuic-color-primary-foreground` | Active tab text color   |
+| `--stuic-tabbed-menu-border`             | `--stuic-color-border`             | Border color            |
+| `--stuic-tabbed-menu-border-active`      | `--stuic-color-primary`            | Active tab border color |
+| `--stuic-tabbed-menu-gap`                | `calc(var(--spacing) * 1)`         | Gap between tabs        |
+| `--stuic-tabbed-menu-radius`             | `var(--stuic-radius)`              | Tab border radius       |
+| `--stuic-tabbed-menu-padding-x`          | `calc(var(--spacing) * 4)`         | Horizontal padding      |
+| `--stuic-tabbed-menu-padding-y`          | `calc(var(--spacing) * 2)`         | Vertical padding        |
+| `--stuic-tabbed-menu-transition`         | `var(--stuic-transition)`          | Transition duration     |
+| `--stuic-tabbed-menu-font-weight-active` | `var(--font-weight-medium)`        | Active tab font weight  |
+| `--stuic-tabbed-menu-item-max-width`     | `10rem`                            | Max width per tab item  |
+
+`--stuic-tabbed-menu-radius` rounds the top corners of a tab, and the left ones in a vertical
+bar. It is not declared: unset, the tabs take the shared `--stuic-radius`. In a vertical bar
+`--stuic-tabbed-menu-item-max-width` is the width of the column of tabs.
 
 ### Example Overrides
 
@@ -139,3 +152,6 @@ Override to customize appearance:
 - `Home` - Move to first tab
 - `End` - Move to last tab
 - `Enter` / `Space` - Select focused tab (an anchor tab's link is followed, as on a click)
+
+The arrow keys, `Home` and `End` move the focus only, past disabled tabs. A tab is selected
+with `Enter` or `Space`.
