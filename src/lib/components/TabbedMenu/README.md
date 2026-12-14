@@ -46,9 +46,48 @@ interface TabbedMenuItem {
 	disabled?: boolean;
 	class?: string;
 	data?: Record<string, any>;
-	onSelect?: () => void | boolean; // Return false to prevent selection
+	// Gets the click that selects the tab. Return false to prevent selection
+	onSelect?: (event: MouseEvent) => void | boolean;
 	href?: string; // Render as anchor instead of button
 }
+```
+
+## Item `onSelect` and Anchor Tabs
+
+`item.onSelect` is asked before a tab is selected, with the `MouseEvent` of the click that
+selects it. A key press that activates a tab is a click as well, so the handler never gets
+another kind of event.
+
+- Returning `false` keeps the selection where it is: `value` does not move and the bar's
+  own `onSelect` is not called.
+- On an item with an `href`, `event.preventDefault()` stops the navigation.
+
+The two are independent. `false` alone still follows the link, which is what a bar whose
+`value` follows the address wants. `preventDefault()` alone still selects the tab.
+
+An item with an `href` is a real link (`<a role="tab">`), so a middle click, "open in new
+tab" and "copy link address" work on it:
+
+- A click that the browser takes elsewhere (⌘, Ctrl, Shift or Alt held, or not the primary
+  button) selects nothing and calls neither `onSelect`. This page has not moved.
+- A click or a key press on a disabled anchor tab does not follow its link.
+
+```svelte
+<script>
+	import { goto } from "$app/navigation";
+
+	// Tabs that are links, where a plain click replaces the history entry instead of
+	// pushing one. A ⌘-click or a middle click still opens the tab's address elsewhere.
+	const items = pages.map(({ id, label, href }) => ({
+		id,
+		label,
+		href,
+		onSelect: (event) => {
+			event.preventDefault();
+			goto(href, { replaceState: true });
+		},
+	}));
+</script>
 ```
 
 ## CSS Variables
@@ -98,4 +137,4 @@ Override to customize appearance:
 - `ArrowLeft` / `ArrowUp` - Move to previous tab
 - `Home` - Move to first tab
 - `End` - Move to last tab
-- `Enter` / `Space` - Select focused tab
+- `Enter` / `Space` - Select focused tab (an anchor tab's link is followed, as on a click)

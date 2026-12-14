@@ -11,7 +11,17 @@
 		disabled?: boolean;
 		class?: string;
 		data?: Record<string, any>;
-		onSelect?: () => void | boolean;
+		/**
+		 * Asked before the tab is selected, with the click that selects it (a key press
+		 * that activates a tab arrives as a click too). Return `false` to keep the
+		 * selection where it is. On a tab with an `href`, `event.preventDefault()` stops
+		 * the navigation. The two are independent.
+		 */
+		onSelect?: (event: MouseEvent) => void | boolean;
+		/**
+		 * Draws the tab as a link (`<a role="tab">`). A click the browser takes elsewhere
+		 * (a modifier held, or not the primary button) selects nothing here.
+		 */
 		href?: string;
 	}
 
@@ -87,10 +97,25 @@
 		{}
 	);
 
-	function selectItem(item: TabbedMenuItem) {
-		if (item.disabled || disabled) return;
+	// A click on a link that the browser takes elsewhere: a new tab or window, a download.
+	function isModifiedClick(e: MouseEvent) {
+		return e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
+	}
+
+	// Every activation of a tab is a click: a pointer's, the element's own answer to a key
+	// (Enter and Space on a button, Enter on an anchor), or the one `handleKeydown` makes
+	// of Space on an anchor. So this is the only way in, and `item.onSelect` always gets
+	// a MouseEvent.
+	function handleClick(e: MouseEvent, item: TabbedMenuItem) {
+		if (item.disabled || disabled) {
+			// what is left to stop is an anchor tab's link
+			e.preventDefault();
+			return;
+		}
+		// this page stays where it is, and so does the selection
+		if (item.href && isModifiedClick(e)) return;
 		// item-level handler takes priority
-		if (item.onSelect?.() === false) return;
+		if (item.onSelect?.(e) === false) return;
 		value = item.id;
 		onSelect?.(item);
 	}
@@ -110,11 +135,12 @@
 				(currentEnabledIndex - 1 + enabledItems.length) % enabledItems.length;
 			const prevItem = enabledItems[prevIndex];
 			buttonEls[prevItem.id]?.focus();
-		} else if (["Enter", " "].includes(e.key)) {
-			// For anchors, let Enter trigger native navigation (onclick still fires)
-			if (e.key === "Enter" && item.href) return;
+		} else if (e.key === " " && item.href) {
+			// A link answers to Enter alone, a tab to Space as well: Space is the link's
+			// click, once per press, so it is followed and selected exactly as Enter is.
+			// Enter here, and both keys on a button tab, are the element's own activation.
 			e.preventDefault();
-			selectItem(item);
+			if (!e.repeat) buttonEls[item.id]?.click();
 		} else if (e.key === "Home") {
 			e.preventDefault();
 			const firstItem = enabledItems[0];
@@ -156,7 +182,7 @@
 				["aria-disabled"]: item.disabled || disabled || undefined,
 				tabindex: value === item.id ? 0 : -1,
 				class: getTabClass(item),
-				onclick: () => selectItem(item),
+				onclick: (e: MouseEvent) => handleClick(e, item),
 				onkeydown: (e: KeyboardEvent) => handleKeydown(e, item),
 			}}
 			<li

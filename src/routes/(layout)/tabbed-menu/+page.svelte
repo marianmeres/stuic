@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { TabbedMenu } from "#lib/index.js";
+	import { TabbedMenu, type TabbedMenuItem } from "#lib/index.js";
 
 	let value1 = $state<string | number>("tab1");
 	let value2 = $state<string | number>("home");
@@ -37,6 +37,20 @@
 		},
 		{ id: "c", label: "Tab C" },
 	];
+
+	let valueAnchor = $state<string | number>("one");
+	let anchorLog = $state("nothing yet");
+
+	// Real links, whose plain click is handled here instead of followed.
+	const anchorItems: TabbedMenuItem[] = ["one", "two", "three"].map((id) => ({
+		id,
+		label: `Tab ${id}`,
+		href: `#tab-${id}`,
+		onSelect: (e) => {
+			e.preventDefault();
+			anchorLog = `${e.type} on "${id}", navigation prevented`;
+		},
+	}));
 </script>
 
 <div class="p-4 space-y-12">
@@ -119,6 +133,18 @@
 			onSelect={(item) => console.log("Selected:", item)}
 		/>
 		<p class="mt-2 text-sm opacity-70">Selected: {value3}</p>
+	</section>
+
+	<section>
+		<h2 class="text-lg font-semibold mb-4">Anchor Tabs (item onSelect gets the click)</h2>
+		<TabbedMenu items={anchorItems} bind:value={valueAnchor} />
+		<p class="mt-2 text-sm opacity-70">Selected: {valueAnchor}. Last: {anchorLog}.</p>
+		<p class="mt-2 text-sm opacity-70">
+			A plain click, Enter or Space selects the tab and leaves the address alone: the
+			item's onSelect prevents the default of the click it is given. A ⌘/Ctrl/Shift-click
+			or a middle click is the browser's: the link opens elsewhere and nothing is selected
+			here.
+		</p>
 	</section>
 
 	<section>
