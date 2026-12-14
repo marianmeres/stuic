@@ -449,3 +449,78 @@ test("a bar with no enabled tab and no selection is skipped by Tab", async () =>
 	expect(screen.container.contains(focused)).toBe(false);
 	expect(tabStops(screen.container)).toEqual([]);
 });
+
+// ---------------------------------------------------------------------------
+// Arrow keys
+//
+// Arrows, Home and End move the focus among the enabled tabs and select nothing. A
+// disabled tab can still hold the focus (a selected tab keeps the tab stop when it is
+// disabled), so "next" and "previous" count from the focused tab's own place.
+// ---------------------------------------------------------------------------
+
+const focused = () => document.activeElement?.textContent;
+
+test("arrows move the focus among the enabled tabs, around the ends, and select nothing", async () => {
+	const onSelect = vi.fn();
+	// C is disabled
+	const screen = await render(TabbedMenu, { items, value: "a", onSelect });
+	const tabA = screen.getByRole("tab", { name: "Tab A" });
+
+	(tabA.element() as HTMLElement).focus();
+	await userEvent.keyboard("{ArrowRight}");
+	expect(focused()).toBe("Tab B");
+	await userEvent.keyboard("{ArrowRight}");
+	expect(focused()).toBe("Tab A");
+	await userEvent.keyboard("{ArrowLeft}");
+	expect(focused()).toBe("Tab B");
+	await userEvent.keyboard("{Home}");
+	expect(focused()).toBe("Tab A");
+	await userEvent.keyboard("{End}");
+	expect(focused()).toBe("Tab B");
+
+	expect(onSelect).not.toHaveBeenCalled();
+	await expect.element(tabA).toHaveAttribute("aria-selected", "true");
+});
+
+test("arrows from a focused disabled tab go to its nearest enabled neighbours", async () => {
+	const screen = await render(TabbedMenu, {
+		items: [
+			{ id: "a", label: "Tab A" },
+			{ id: "b", label: "Tab B", disabled: true },
+			{ id: "c", label: "Tab C" },
+			{ id: "d", label: "Tab D" },
+		],
+		// selected, so the disabled tab is the one that takes the focus
+		value: "b",
+	});
+	const tabB = screen.getByRole("tab", { name: "Tab B" }).element() as HTMLElement;
+
+	tabB.focus();
+	await userEvent.keyboard("{ArrowRight}");
+	expect(focused()).toBe("Tab C");
+
+	tabB.focus();
+	await userEvent.keyboard("{ArrowLeft}");
+	expect(focused()).toBe("Tab A");
+});
+
+test("in a bar with no enabled tab, the arrow keys move nothing and throw nothing", async () => {
+	const errors: string[] = [];
+	const trap = (e: ErrorEvent) => {
+		errors.push(e.message);
+		e.preventDefault();
+	};
+	window.addEventListener("error", trap);
+	try {
+		const screen = await render(TabbedMenu, { items, value: "a", disabled: true });
+		const tabA = screen.getByRole("tab", { name: "Tab A" }).element() as HTMLElement;
+
+		tabA.focus();
+		await userEvent.keyboard("{ArrowRight}{ArrowLeft}{Home}{End}");
+
+		expect(errors).toEqual([]);
+		expect(document.activeElement).toBe(tabA);
+	} finally {
+		window.removeEventListener("error", trap);
+	}
+});

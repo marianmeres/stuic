@@ -97,11 +97,13 @@
 		{}
 	);
 
+	const isEnabled = (item: TabbedMenuItem) => !item.disabled && !disabled;
+
 	// The one tab in the tab order (roving tabindex): the selected one, or the first
 	// enabled one when `value` matches no item, so that Tab can enter any bar that has a
 	// tab to offer.
 	let tabStopId = $derived(
-		(items.find((i) => i.id === value) ?? items.find((i) => !i.disabled && !disabled))?.id
+		(items.find((i) => i.id === value) ?? items.find(isEnabled))?.id
 	);
 
 	// A click on a link that the browser takes elsewhere: a new tab or window, a download.
@@ -127,21 +129,30 @@
 		onSelect?.(item);
 	}
 
+	// The nearest enabled tab after (`step` 1) or before (-1) `item`, around the ends.
+	// Counted from the item's own place among `items`, because the focused tab may be a
+	// disabled one (a selected tab keeps the tab stop when disabled). None when no other
+	// tab is enabled.
+	function enabledSibling(item: TabbedMenuItem, step: 1 | -1) {
+		const count = items.length;
+		const from = items.findIndex((i) => i.id === item.id);
+		for (let n = 1; n < count; n++) {
+			const sibling = items[(from + step * n + count) % count];
+			if (isEnabled(sibling)) return sibling;
+		}
+	}
+
 	function handleKeydown(e: KeyboardEvent, item: TabbedMenuItem) {
-		const enabledItems = items.filter((i) => !i.disabled && !disabled);
-		const currentEnabledIndex = enabledItems.findIndex((i) => i.id === item.id);
+		const enabledItems = items.filter(isEnabled);
 
 		if (["ArrowRight", "ArrowDown"].includes(e.key)) {
 			e.preventDefault();
-			const nextIndex = (currentEnabledIndex + 1) % enabledItems.length;
-			const nextItem = enabledItems[nextIndex];
-			buttonEls[nextItem.id]?.focus();
+			const nextItem = enabledSibling(item, 1);
+			if (nextItem) buttonEls[nextItem.id]?.focus();
 		} else if (["ArrowLeft", "ArrowUp"].includes(e.key)) {
 			e.preventDefault();
-			const prevIndex =
-				(currentEnabledIndex - 1 + enabledItems.length) % enabledItems.length;
-			const prevItem = enabledItems[prevIndex];
-			buttonEls[prevItem.id]?.focus();
+			const prevItem = enabledSibling(item, -1);
+			if (prevItem) buttonEls[prevItem.id]?.focus();
 		} else if (e.key === " " && item.href) {
 			// A link answers to Enter alone, a tab to Space as well: Space is the link's
 			// click, once per press, so it is followed and selected exactly as Enter is.
