@@ -110,10 +110,13 @@
 		border-radius: var(--stuic-gantt-radius, var(--stuic-radius-container));
 	}
 
-	/* `max-content` so the px-sized track can overflow into the scroll; `min-width`
-	   so a short axis still fills the frame (and the sticky cells have a box). */
+	/* The label column plus every column at its minimum, so the header and the rows span
+	   the whole scroll; `min-width` so a short axis still fills the frame (and the sticky
+	   cells have a box). Not `max-content`: WebKit sizes that from the header's text, not
+	   from the columns' flex-basis, so the rows stopped part way along the scroll, and with
+	   them the row separators, the header background and the sticky label column. */
 	.stuic-gantt-inner {
-		width: max-content;
+		width: calc(var(--_label-w) + var(--stuic-gantt-unit-width) * var(--_gantt-columns));
 		min-width: 100%;
 	}
 

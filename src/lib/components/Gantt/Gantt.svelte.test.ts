@@ -529,6 +529,8 @@ async function measure(props: Record<string, unknown>, parentWidth: number) {
 		units: w(".stuic-gantt-units"),
 		track: w(".stuic-gantt-track"),
 		unit: w(".stuic-gantt-unit"),
+		row: w(".stuic-gantt-row"),
+		scrollWidth: vp.scrollWidth,
 		hScroll: vp.scrollWidth - vp.clientWidth,
 	};
 }
@@ -552,6 +554,9 @@ test("a wide axis keeps its unitWidth and scrolls, still grid-aligned", async ()
 	expect(m.track).toBe(800); // 10 × 80, not shrunk
 	expect(m.grid).toBe(m.track);
 	expect(m.units).toBe(m.track);
+	// the rows reach the end of the scroll: their separators, hover and sticky label
+	// column live in them (WebKit sized them from the header text, and they stopped short)
+	expect(m.row).toBe(m.scrollWidth);
 });
 
 test("a label reaching past its bar does not add horizontal scroll", async () => {
