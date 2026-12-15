@@ -7,6 +7,7 @@
 		iconCalendar,
 		type GanttRow,
 		type GanttSelectDetail,
+		type GanttSelectRangeDetail,
 		type GanttUnit,
 	} from "#lib/index.js";
 
@@ -132,6 +133,17 @@
 		},
 	];
 
+	// The chart only reports what was selected; booking it is the page's own doing
+	let fleet = $state.raw(FLEET);
+
+	function book({ from, to, rowIndex }: GanttSelectRangeDetail) {
+		fleet = fleet.map((row, i) =>
+			i === rowIndex
+				? { ...row, bars: [...row.bars, { from, to, intent: "info", title: "Booked" }] }
+				: row
+		);
+	}
+
 	// ButtonGroupRadio binds a plain string; the union is derived from it
 	let unitValue = $state("day");
 	let unit = $derived(unitValue as GanttUnit);
@@ -189,8 +201,13 @@
 		<h2 class="text-lg font-semibold">
 			Resource lanes — several bars per row, <code>inset</code> emphasis
 		</h2>
+		<p class="text-muted-foreground">
+			<code>onSelectRange</code>: click a day, or drag across several with the mouse, to
+			book them. Esc cancels a drag.
+		</p>
 		<Gantt
-			rows={FLEET}
+			rows={fleet}
+			onSelectRange={book}
 			from="2026-08-31"
 			to="2026-09-20"
 			today="2026-09-08"

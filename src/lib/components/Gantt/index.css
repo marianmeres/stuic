@@ -62,6 +62,14 @@
 	--stuic-gantt-bar-opacity-disabled: 0.45;
 	--stuic-gantt-milestone-size: 0.875rem;
 
+	/* Dragging — the range being selected, and the dates shown at the pointer */
+	--stuic-gantt-range-bg: color-mix(in srgb, var(--stuic-color-primary) 22%, transparent);
+	--stuic-gantt-range-border-color: var(--stuic-color-primary);
+	--stuic-gantt-drag-label-bg: var(--stuic-color-foreground);
+	--stuic-gantt-drag-label-text: var(--stuic-color-background);
+	--stuic-gantt-drag-label-font-size: var(--text-sm);
+	--stuic-gantt-drag-label-padding: 0.125rem 0.5rem;
+
 	/* Empty state area */
 	--stuic-gantt-empty-padding: 2rem 1rem;
 
@@ -292,7 +300,8 @@
 	}
 
 	/* translucent on purpose — the weekend shading must stay visible under it */
-	.stuic-gantt-row:hover {
+	.stuic-gantt-row:hover,
+	.stuic-gantt-row[data-drag-target] {
 		background: var(--stuic-gantt-row-bg-hover);
 	}
 
@@ -456,6 +465,52 @@
 		padding-inline: 0;
 		overflow: visible;
 		color: var(--stuic-gantt-label-text);
+	}
+
+	/* ============================================================================
+	   DRAGGING — selecting a range (`onSelectRange`)
+	   ============================================================================ */
+
+	.stuic-gantt[data-select-range] .stuic-gantt-track {
+		cursor: cell;
+	}
+
+	/* the pointer is captured by the viewport, so this is the one that shows */
+	.stuic-gantt[data-dragging="range"] .stuic-gantt-viewport {
+		cursor: cell;
+	}
+
+	/* over the bars, and translucent: what the range runs across stays readable */
+	.stuic-gantt-range {
+		position: absolute;
+		inset-block: 0;
+		z-index: 1;
+		box-sizing: border-box;
+		background: var(--stuic-gantt-range-bg);
+		border-inline: 2px solid var(--stuic-gantt-range-border-color);
+		pointer-events: none;
+	}
+
+	.stuic-gantt[data-dragging] {
+		position: relative;
+	}
+
+	/* above the pointer, and on the side of it that has the room */
+	.stuic-gantt-drag-label {
+		position: absolute;
+		z-index: 4; /* over the header */
+		translate: 0 calc(-100% - 0.75rem);
+		padding: var(--stuic-gantt-drag-label-padding);
+		font-size: var(--stuic-gantt-drag-label-font-size);
+		white-space: nowrap;
+		background: var(--stuic-gantt-drag-label-bg);
+		color: var(--stuic-gantt-drag-label-text);
+		border-radius: var(--stuic-gantt-bar-radius, var(--stuic-radius));
+		pointer-events: none;
+	}
+
+	.stuic-gantt-drag-label[data-flip] {
+		translate: -100% calc(-100% - 0.75rem);
 	}
 
 	/* ============================================================================

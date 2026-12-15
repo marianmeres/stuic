@@ -5,6 +5,7 @@ export {
 	type GanttBar,
 	type GanttBarLabels,
 	type GanttSelectDetail,
+	type GanttSelectRangeDetail,
 } from "./Gantt.svelte";
 
 export {

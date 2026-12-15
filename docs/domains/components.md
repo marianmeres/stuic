@@ -1504,39 +1504,40 @@ Prefix: `--stuic-stepper-*`
 
 ## Gantt
 
-Horizontal schedule chart — the classic project plan (task per row, progress, milestones) and the resource lane view (many bars per row) in one component. Whole-day, inclusive-at-both-ends ranges throughout (`YYYY-MM-DD`, or a `Date` read as its local calendar date), so no timezone can shift a bar by a day. Columns are days, weeks or months; `week`/`month` snap the window outwards to whole units, and bars are positioned _through_ the columns, so an equal-width February column still holds 28 days. Read-only by design: no drag-to-reschedule, no dependency arrows (use `Timeline` for a vertical event list).
+Horizontal schedule chart — the classic project plan (task per row, progress, milestones) and the resource lane view (many bars per row) in one component. Whole-day, inclusive-at-both-ends ranges throughout (`YYYY-MM-DD`, or a `Date` read as its local calendar date), so no timezone can shift a bar by a day. Columns are days, weeks or months; `week`/`month` snap the window outwards to whole units, and bars are positioned _through_ the columns, so an equal-width February column still holds 28 days. Read-only by design: `onSelectRange` reports a range picked on a track, but the chart never changes `rows`; no drag-to-reschedule, no dependency arrows (use `Timeline` for a vertical event list).
 
 Layout is one scroll container holding a sticky two-tier header (groups over units), a sticky left label column and, for the body, a **single** absolutely-positioned grid layer (gridlines + weekend shading + today line) rather than a cell per row per column. The frame always fills its parent and `unitWidth` is a _minimum_: a narrow axis shares the spare width between its columns (no dead gutter, and the grid layer keeps matching the track because both grow by the same rule), a wide one scrolls. `unitWidth="fit"` drops the minimum so the chart never scrolls sideways. The track is `overflow: clip`, so a label positioned past its bar cannot put a scrollbar on a chart that fits.
 
 ### Exports
 
-| Export              | Kind      | Description                                                                                                   |
-| ------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
-| `Gantt`             | component | Main component                                                                                                |
-| `GanttProps`        | type      | Props type                                                                                                    |
-| `GanttRow`          | type      | `{ id?, label?, description?, bars, href?, data? }`                                                           |
-| `GanttBar`          | type      | `{ from, to?, label?, intent?, progress?, milestone?, inset?, href?, title?, disabled?, id?, class?, data? }` |
-| `GanttBarLabels`    | type      | `"inside" \| "after" \| "none"`                                                                               |
-| `GanttSelectDetail` | type      | `{ bar, row, rowIndex, barIndex, placement, point }` — `onSelect` / `renderBar`                               |
-| `GanttUnit`         | type      | `"day" \| "week" \| "month"`                                                                                  |
-| `GanttAxis`         | type      | `{ unit, from, to, start, end, columns, groups, totalDays }`                                                  |
-| `GanttColumn`       | type      | `{ date, days, offset, index, label, subLabel?, groupIndex, isWeekend, isToday }`                             |
-| `GanttGroup`        | type      | `{ key, label, span, from }` — a header group cell                                                            |
-| `GanttPlacement`    | type      | `{ start, end, clippedStart, clippedEnd, days }` — 0..1 track fractions                                       |
-| `GanttDateInput`    | type      | `IsoDate \| Date`                                                                                             |
-| `GanttAxisOptions`  | type      | `{ unit?, weekStartsOn?, locale?, today? }`                                                                   |
-| `GanttAxisProblem`  | type      | `{ reason }`: `too-many-columns` (+ `columns`, `limit`), `backwards`, `invalid-date` (+ `which`)              |
-| `buildGanttAxis`    | function  | `(from, to, options) => GanttAxis` — throws on a bad or too-wide window                                       |
-| `ganttAxisProblem`  | function  | `(from, to, { unit?, weekStartsOn? }) => GanttAxisProblem \| null` — the same check, no throw                 |
-| `placeRange`        | function  | `(from, to, axis) => GanttPlacement \| null` (`null` = misses the window)                                     |
-| `placePoint`        | function  | `(date, axis) => number \| null` — the middle of that day, 0..1                                               |
-| `dayToFraction`     | function  | `(dayOffset, axis) => number` — column-aware, so month widths stay equal                                      |
-| `boundsOf`          | function  | `(ranges) => { from, to } \| null` — the default window                                                       |
-| `isoWeekNumber`     | function  | `(iso) => number` — ISO-8601 week, used for the week header                                                   |
-| `GANTT_MAX_COLUMNS` | const     | `2000` — over this `buildGanttAxis` throws instead of building the nodes                                      |
-| `createGanttT`      | function  | Builds the `t` prop from a (partial) message catalog                                                          |
-| `GANTT_MESSAGES_EN` | const     | Built-in English catalog (the fallback); `GANTT_MESSAGES_SK` is the opt-in Slovak one                         |
-| `GanttMessages`     | type      | `Record<GanttMessageKey, string>` — the three `invalid_*` keys                                                |
+| Export                   | Kind      | Description                                                                                                   |
+| ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `Gantt`                  | component | Main component                                                                                                |
+| `GanttProps`             | type      | Props type                                                                                                    |
+| `GanttRow`               | type      | `{ id?, label?, description?, bars, href?, data? }`                                                           |
+| `GanttBar`               | type      | `{ from, to?, label?, intent?, progress?, milestone?, inset?, href?, title?, disabled?, id?, class?, data? }` |
+| `GanttBarLabels`         | type      | `"inside" \| "after" \| "none"`                                                                               |
+| `GanttSelectDetail`      | type      | `{ bar, row, rowIndex, barIndex, placement, point }` — `onSelect` / `renderBar`                               |
+| `GanttSelectRangeDetail` | type      | `{ from, to, days, row, rowIndex }` — `onSelectRange`; whole columns, inclusive                               |
+| `GanttUnit`              | type      | `"day" \| "week" \| "month"`                                                                                  |
+| `GanttAxis`              | type      | `{ unit, from, to, start, end, columns, groups, totalDays }`                                                  |
+| `GanttColumn`            | type      | `{ date, days, offset, index, label, subLabel?, groupIndex, isWeekend, isToday }`                             |
+| `GanttGroup`             | type      | `{ key, label, span, from }` — a header group cell                                                            |
+| `GanttPlacement`         | type      | `{ start, end, clippedStart, clippedEnd, days }` — 0..1 track fractions                                       |
+| `GanttDateInput`         | type      | `IsoDate \| Date`                                                                                             |
+| `GanttAxisOptions`       | type      | `{ unit?, weekStartsOn?, locale?, today? }`                                                                   |
+| `GanttAxisProblem`       | type      | `{ reason }`: `too-many-columns` (+ `columns`, `limit`), `backwards`, `invalid-date` (+ `which`)              |
+| `buildGanttAxis`         | function  | `(from, to, options) => GanttAxis` — throws on a bad or too-wide window                                       |
+| `ganttAxisProblem`       | function  | `(from, to, { unit?, weekStartsOn? }) => GanttAxisProblem \| null` — the same check, no throw                 |
+| `placeRange`             | function  | `(from, to, axis) => GanttPlacement \| null` (`null` = misses the window)                                     |
+| `placePoint`             | function  | `(date, axis) => number \| null` — the middle of that day, 0..1                                               |
+| `dayToFraction`          | function  | `(dayOffset, axis) => number` — column-aware, so month widths stay equal                                      |
+| `boundsOf`               | function  | `(ranges) => { from, to } \| null` — the default window                                                       |
+| `isoWeekNumber`          | function  | `(iso) => number` — ISO-8601 week, used for the week header                                                   |
+| `GANTT_MAX_COLUMNS`      | const     | `2000` — over this `buildGanttAxis` throws instead of building the nodes                                      |
+| `createGanttT`           | function  | Builds the `t` prop from a (partial) message catalog                                                          |
+| `GANTT_MESSAGES_EN`      | const     | Built-in English catalog (the fallback); `GANTT_MESSAGES_SK` is the opt-in Slovak one                         |
+| `GanttMessages`          | type      | `Record<GanttMessageKey, string>` — the three `invalid_*` keys                                                |
 
 ### Key Props
 
@@ -1551,9 +1552,11 @@ Layout is one scroll container holding a sticky two-tier header (groups over uni
 | `barLabels`   | `GanttBarLabels`              | `"inside"` | Where a bar's own label is drawn                            |
 | `onSelect`    | `(GanttSelectDetail) => void` | —          | Bar click; also what turns bars into focusable `<button>`s  |
 
-Also `weekStartsOn`, `locale`, `formatColumn`, `formatGroup`, `formatBarAria`, `t`. Snippets: `renderBar`, `renderRowLabel`, `renderCorner`, `empty`, `invalid`. Class slots: `class`, `classHeader`, `classRow`, `classRowLabel`, `classTrack`, `classBar`.
+Also `onSelectRange`, `weekStartsOn`, `locale`, `formatColumn`, `formatGroup`, `formatBarAria`, `t`. Snippets: `renderBar`, `renderRowLabel`, `renderCorner`, `empty`, `invalid`. Class slots: `class`, `classHeader`, `classRow`, `classRowLabel`, `classTrack`, `classBar`.
 
 A window that cannot be drawn does not throw in the component. `buildGanttAxis` throws on more than `GANTT_MAX_COLUMNS` columns, on `from` after `to` and on an end that is not a date, and the component used to call it bare inside a `$derived`, so a ten-year window from a date picker took the page down. It now asks `ganttAxisProblem` first (both go through one internal `resolveWindow`, so they cannot disagree) and, on a problem, keeps the frame and renders the `invalid` snippet (argument: the `GanttAxisProblem`) or a built-in message through `t`, with `data-invalid="<reason>"` on the root. An explicit `from` / `to` that does not parse is reported as `invalid-date` instead of being replaced by the rows' extent; `undefined` and `""` still mean "not given".
+
+**Selecting a range.** With `onSelectRange`, a click on a track reports one column and a mouse drag every column it touched, always for the row of the press. The pointer part (threshold, capture, Esc, scrolling at the edges, swallowing the click the browser sends after a drag) is `gantt-drag.ts`, which knows nothing about dates; `fractionToColumn` / `columnRange` in `gantt-geometry.ts` turn positions into them. A bar that is an `<a>` / `<button>` keeps its press; an inert or disabled one counts as the track. Touch and pen never start a drag (they scroll), a tap still selects. The drag remembers the row by its key, so `rows` replaced mid-drag is fine. The dates label sits outside the scroll viewport, where it cannot add a scrollbar.
 
 A bar entirely outside the window is dropped (a hairline at the edge reads as "starts today"); one that overhangs is clipped and flagged `data-clipped-start` / `data-clipped-end`. `data-*` attributes survive `unstyled` — they describe the data, not the styling.
 
@@ -1561,7 +1564,7 @@ A bar entirely outside the window is dropped (a hairline at the edge reads as "s
 
 Prefix: `--stuic-gantt-*`
 
-`unit-width`, `label-width`, `row-height`, `max-height`, `bg`, `border-color`, `font-size`, `header-{bg,text,font-size,padding,sub-text,weekend-bg}`, `grid-line-color`, `weekend-bg`, `today-color`, `today-width`, `row-bg-hover`, `label-{bg,padding,font-size,text}`, `description-{font-size,text}`, `bar-{height,height-inset,bg,text,font-size,padding-inline,progress-bg,opacity-disabled,radius}`, `milestone-{size,radius}`, `empty-padding`, `invalid-{padding,text}`, `radius`, `border-width`, `transition`
+`unit-width`, `label-width`, `row-height`, `max-height`, `bg`, `border-color`, `font-size`, `header-{bg,text,font-size,padding,sub-text,weekend-bg}`, `grid-line-color`, `weekend-bg`, `today-color`, `today-width`, `row-bg-hover`, `label-{bg,padding,font-size,text}`, `description-{font-size,text}`, `bar-{height,height-inset,bg,text,font-size,padding-inline,progress-bg,opacity-disabled,radius}`, `milestone-{size,radius}`, `range-{bg,border-color}`, `drag-label-{bg,text,font-size,padding}`, `empty-padding`, `invalid-{padding,text}`, `radius`, `border-width`, `transition`
 
 ---
 

@@ -10,8 +10,9 @@ to: "2026-09-03"` is three days, and no timezone can shift a bar by one. Columns
 can be days, weeks or months; bars are positioned through the columns, so a
 February column is the same width as March while still holding fewer days.
 
-Read-only by design — there is no drag-to-reschedule and no dependency arrows.
-For a vertical event list (activity feeds, audit logs) use `Timeline` instead.
+Read-only by design — it can report a range picked with the mouse
+([Selecting a range](#selecting-a-range)), but it never changes `rows`, and there is
+no drag-to-reschedule and there are no dependency arrows. For a vertical event list (activity feeds, audit logs) use `Timeline` instead.
 
 ## Props
 
@@ -28,6 +29,7 @@ For a vertical event list (activity feeds, audit logs) use `Timeline` instead.
 | `labels`        | `boolean`                             | auto       | Show the left label column; defaults to on when any row has a `label` |
 | `barLabels`     | `"inside" \| "after" \| "none"`       | `"inside"` | Where a bar's own `label` is drawn                                    |
 | `onSelect`      | `(detail: GanttSelectDetail) => void` | -          | Bar click / Enter / Space — also what makes bars focusable buttons    |
+| `onSelectRange` | `(d: GanttSelectRangeDetail) => void` | -          | Click or mouse drag on a track — see [below](#selecting-a-range)      |
 | `formatColumn`  | `(column, axis) => string`            | -          | Override a unit cell's header text                                    |
 | `formatGroup`   | `(group, axis) => string`             | -          | Override a group cell's header text                                   |
 | `formatBarAria` | `(detail) => string`                  | -          | Override a bar's accessible name                                      |
@@ -174,6 +176,34 @@ occupancy, the thin one the part that matters.
 />
 ```
 
+### Selecting a range
+
+With `onSelectRange` the rows' tracks take clicks and mouse drags, and the callback gets
+the dates: a click gives the column that was clicked, a drag every column it touched.
+
+```svelte
+<Gantt {rows} onSelectRange={({ from, to, row }) => openBookingForm(row.id, from, to)} />
+```
+
+`GanttSelectRangeDetail` is `{ from, to, days, row, rowIndex }`. `from` and `to` are
+`YYYY-MM-DD`, inclusive and always in order, whichever way the drag went.
+
+- The range belongs to the row where the drag **started**, however far up or down the
+  pointer strays.
+- It is made of whole columns: with `unit="month"` a click gives the whole month, also
+  where that reaches past the `from` / `to` that were asked for.
+- A bar with a click of its own (`onSelect`, `href`) keeps it, and no drag starts there. Any
+  other bar, a `disabled` one included, is a part of the track. A drag may run across bars:
+  whether the range is free is for the callback to decide.
+- The dates show at the pointer during a drag, Esc cancels it, and the chart scrolls when
+  the pointer is held at its left or right edge.
+- Nothing stays selected afterwards. To keep the range in view (behind a dialog, say), add
+  a bar for it to `rows`.
+
+It is a shortcut, not the only way in: a finger can tap a column, but dragging one scrolls
+the chart, and there is no keyboard equivalent. Keep a regular "New booking" button next
+to the chart.
+
 ### Zoom, scales and fitting
 
 ```svelte
@@ -318,6 +348,8 @@ The built-in texts use none of the values; they are there for a catalog of your 
   localized date range — only plain-string labels can contribute, so give
   html/component labels a `title` or use `formatBarAria`.
 - The gridlines, weekend shading and the today line are `aria-hidden`.
+- `onSelectRange` is for pointers only. Offer the same thing as a button or a form, see
+  [Selecting a range](#selecting-a-range).
 
 ## CSS Variables
 
@@ -356,6 +388,12 @@ The built-in texts use none of the values; they are there for a catalog of your 
 | `--stuic-gantt-bar-progress-bg`       | bar color, darkened              | The `progress` fill               |
 | `--stuic-gantt-bar-opacity-disabled`  | `0.45`                           | Disabled bar                      |
 | `--stuic-gantt-milestone-size`        | `0.875rem`                       | Diamond size                      |
+| `--stuic-gantt-range-bg`              | translucent primary              | The range while it is dragged     |
+| `--stuic-gantt-range-border-color`    | `--stuic-color-primary`          | Its two ends                      |
+| `--stuic-gantt-drag-label-bg`         | `--stuic-color-foreground`       | The dates at the pointer          |
+| `--stuic-gantt-drag-label-text`       | `--stuic-color-background`       | Their color                       |
+| `--stuic-gantt-drag-label-font-size`  | `--text-sm`                      | Their size                        |
+| `--stuic-gantt-drag-label-padding`    | `0.125rem 0.5rem`                | Their padding                     |
 | `--stuic-gantt-empty-padding`         | `2rem 1rem`                      | Empty area padding                |
 | `--stuic-gantt-invalid-padding`       | `2rem 1rem`                      | Undrawable-window area padding    |
 | `--stuic-gantt-invalid-text`          | `--stuic-color-muted-foreground` | The built-in message's color      |
@@ -395,5 +433,7 @@ Kept in `unstyled` mode too — they describe the data, not the styling.
 | header unit cell  | `data-date`, `data-weekend`, `data-today`                                                                               |
 | gridline          | `data-weekend`, `data-today`                                                                                            |
 | today line        | `data-today-marker`                                                                                                     |
-| row               | `data-row-id`                                                                                                           |
+| root, dragging    | `data-select-range` (`onSelectRange` is set), `data-dragging` (`"range"`, while it lasts)                               |
+| row               | `data-row-id`, `data-drag-target` (the drag is in this row)                                                             |
+| dragged range     | `data-range`; the dates at the pointer: `data-drag-label`, `data-flip` (they are left of it)                            |
 | bar               | `data-kind` (`bar`/`milestone`), `data-intent`, `data-inset`, `data-disabled`, `data-clipped-start`, `data-clipped-end` |

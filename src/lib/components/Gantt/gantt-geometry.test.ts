@@ -2,7 +2,9 @@ import { describe, expect, test } from "vitest";
 import {
 	boundsOf,
 	buildGanttAxis,
+	columnRange,
 	dayToFraction,
+	fractionToColumn,
 	ganttAxisProblem,
 	isoWeekNumber,
 	placePoint,
@@ -256,6 +258,62 @@ describe("dayToFraction", () => {
 		expect(axis.totalDays).toBe(59);
 		expect(dayToFraction(31, axis)).toBeCloseTo(0.5);
 		expect(dayToFraction(15.5, axis)).toBeCloseTo(0.25);
+	});
+});
+
+describe("fractionToColumn", () => {
+	const axis = buildGanttAxis("2026-09-01", "2026-09-10"); // 10 columns
+
+	test("a position belongs to the column it is in, its left edge included", () => {
+		expect(fractionToColumn(0, axis)).toBe(0);
+		expect(fractionToColumn(0.05, axis)).toBe(0);
+		expect(fractionToColumn(0.1, axis)).toBe(1);
+		expect(fractionToColumn(0.999, axis)).toBe(9);
+	});
+
+	test("clamps past both ends, the right edge included", () => {
+		expect(fractionToColumn(-0.3, axis)).toBe(0);
+		expect(fractionToColumn(1, axis)).toBe(9);
+		expect(fractionToColumn(1.7, axis)).toBe(9);
+	});
+});
+
+describe("columnRange", () => {
+	test("one column is one day, and the order of the two does not matter", () => {
+		const axis = buildGanttAxis("2026-09-01", "2026-09-10");
+		expect(columnRange(2, 2, axis)).toEqual({
+			from: "2026-09-03",
+			to: "2026-09-03",
+			days: 1,
+		});
+		const there = columnRange(2, 5, axis);
+		expect(there).toEqual({ from: "2026-09-03", to: "2026-09-06", days: 4 });
+		expect(columnRange(5, 2, axis)).toEqual(there);
+	});
+
+	test("week and month columns are whole, past the window that was asked for", () => {
+		const weeks = buildGanttAxis("2026-09-02", "2026-09-10", { unit: "week" });
+		expect(columnRange(0, 0, weeks)).toEqual({
+			from: "2026-08-31",
+			to: "2026-09-06",
+			days: 7,
+		});
+		const months = buildGanttAxis("2028-01-10", "2028-03-10", { unit: "month" });
+		// a leap February between a 31-day month and the window's last one
+		expect(columnRange(1, 2, months)).toEqual({
+			from: "2028-02-01",
+			to: "2028-03-31",
+			days: 60,
+		});
+	});
+
+	test("an index the axis does not have is clamped, not an error", () => {
+		const axis = buildGanttAxis("2026-09-01", "2026-09-03");
+		expect(columnRange(-4, 12, axis)).toEqual({
+			from: "2026-09-01",
+			to: "2026-09-03",
+			days: 3,
+		});
 	});
 });
 

@@ -344,6 +344,36 @@ export function dayToFraction(offset: number, axis: GanttAxis): number {
 }
 
 /**
+ * Index of the column under a track position (0..1), clamped to the axis: a pointer
+ * dragged past either end stays on the last column there.
+ */
+export function fractionToColumn(fraction: number, axis: GanttAxis): number {
+	const n = axis.columns.length;
+	return Math.max(0, Math.min(n - 1, Math.floor(fraction * n)));
+}
+
+/** A run of whole columns as dates, both ends inclusive. */
+export interface GanttColumnRange {
+	from: IsoDate;
+	to: IsoDate;
+	/** Inclusive day count. */
+	days: number;
+}
+
+/**
+ * The dates two columns span, themselves included, in either order. Indexes are
+ * clamped, so one that outlived its axis (the window changed) is not an error.
+ */
+export function columnRange(a: number, b: number, axis: GanttAxis): GanttColumnRange {
+	const last = axis.columns.length - 1;
+	const clamp = (i: number) => Math.max(0, Math.min(last, i));
+	const first = axis.columns[clamp(Math.min(a, b))];
+	const end = axis.columns[clamp(Math.max(a, b))];
+	const days = end.offset + end.days - first.offset;
+	return { from: first.date, to: addDaysIso(first.date, days - 1), days };
+}
+
+/**
  * A `[from, to]` inclusive range as a track placement, or `null` when it misses
  * the axis entirely.
  *

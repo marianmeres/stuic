@@ -1240,18 +1240,19 @@ Responsive data table with paging, row selection, batch actions, and mobile card
 
 Horizontal schedule chart — project plans (task per row, progress, milestones) and resource lanes (many bars per row). Whole-day ranges, inclusive at both ends; day, week or month columns.
 
-| Prop          | Type                            | Default    | Description                                                |
-| ------------- | ------------------------------- | ---------- | ---------------------------------------------------------- |
-| `rows`        | `GanttRow[]`                    | required   | The lanes, in display order                                |
-| `from` / `to` | `IsoDate \| Date`               | bar extent | The window, inclusive at both ends                         |
-| `unit`        | `"day" \| "week" \| "month"`    | `"day"`    | Column granularity                                         |
-| `unitWidth`   | `number \| "fit"`               | `2.5rem`   | **Minimum** column width in px; `"fit"` drops the minimum  |
-| `today`       | `IsoDate \| Date \| null`       | today      | The marker line's day; `null` removes it                   |
-| `labels`      | `boolean`                       | auto       | Left label column — on when any row has a `label`          |
-| `barLabels`   | `"inside" \| "after" \| "none"` | `"inside"` | Where a bar's own label is drawn                           |
-| `onSelect`    | `(detail) => void`              | —          | Bar click; also what turns bars into focusable `<button>`s |
-| `invalid`     | `Snippet<[GanttAxisProblem]>`   | message    | Replaces the chart when the window cannot be drawn         |
-| `t`           | `TranslateFn`                   | English    | That built-in message (see `createGanttT`)                 |
+| Prop            | Type                            | Default    | Description                                                |
+| --------------- | ------------------------------- | ---------- | ---------------------------------------------------------- |
+| `rows`          | `GanttRow[]`                    | required   | The lanes, in display order                                |
+| `from` / `to`   | `IsoDate \| Date`               | bar extent | The window, inclusive at both ends                         |
+| `unit`          | `"day" \| "week" \| "month"`    | `"day"`    | Column granularity                                         |
+| `unitWidth`     | `number \| "fit"`               | `2.5rem`   | **Minimum** column width in px; `"fit"` drops the minimum  |
+| `today`         | `IsoDate \| Date \| null`       | today      | The marker line's day; `null` removes it                   |
+| `labels`        | `boolean`                       | auto       | Left label column — on when any row has a `label`          |
+| `barLabels`     | `"inside" \| "after" \| "none"` | `"inside"` | Where a bar's own label is drawn                           |
+| `onSelect`      | `(detail) => void`              | —          | Bar click; also what turns bars into focusable `<button>`s |
+| `onSelectRange` | `(detail) => void`              | —          | Click or mouse drag on a row's track: the dates it covered |
+| `invalid`       | `Snippet<[GanttAxisProblem]>`   | message    | Replaces the chart when the window cannot be drawn         |
+| `t`             | `TranslateFn`                   | English    | That built-in message (see `createGanttT`)                 |
 
 ```svelte
 <Gantt
@@ -1278,6 +1279,8 @@ Horizontal schedule chart — project plans (task per row, progress, milestones)
 	onSelect={(d) => console.log(d.row.label, d.bar.from)}
 />
 ```
+
+`onSelectRange` gets `{ from, to, days, row, rowIndex }`: whole columns, inclusive, in the row where the drag started. Bars with a click of their own keep it, Esc cancels, the chart scrolls at its edges. Pointer only (a finger taps, it does not drag), so keep a button for the same thing.
 
 The geometry is exported separately for axis-aligned overlays: `buildGanttAxis`, `placeRange`, `placePoint`, `dayToFraction`, `boundsOf`.
 

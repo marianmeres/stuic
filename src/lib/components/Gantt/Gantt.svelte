@@ -2,6 +2,7 @@
 	import type { HTMLAttributes } from "svelte/elements";
 	import type { Snippet } from "svelte";
 	import type { Weekday } from "@marianmeres/calendar-utils";
+	import type { IsoDate } from "../Calendar/iso-date.js";
 	import type { THC } from "../Thc/Thc.svelte";
 	import type { TranslateFn } from "../../types.js";
 	import type { IntentKey } from "../../utils/design-tokens.js";
@@ -76,6 +77,19 @@
 		point: number | null;
 	}
 
+	/** What `onSelectRange` receives: whole columns of one row. */
+	export interface GanttSelectRangeDetail {
+		/** First day, inclusive (`YYYY-MM-DD`) */
+		from: IsoDate;
+		/** Last day, **inclusive**. Never before `from`, whichever way the drag went */
+		to: IsoDate;
+		/** Inclusive day count */
+		days: number;
+		/** The row the press was on */
+		row: GanttRow;
+		rowIndex: number;
+	}
+
 	export interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
 		/** The lanes, in display order (sort them yourself) */
 		rows: GanttRow[];
@@ -112,6 +126,12 @@
 		barLabels?: GanttBarLabels;
 		/** Fires on a bar click (and Enter/Space) — also what makes bars focusable */
 		onSelect?: (detail: GanttSelectDetail) => void;
+		/**
+		 * Fires with the dates of a click on a row's track (one column) or of a mouse drag
+		 * along it (every column touched). Bars with a click of their own keep it. A finger
+		 * taps a column but does not drag: that scrolls the chart.
+		 */
+		onSelectRange?: (detail: GanttSelectRangeDetail) => void;
 		/** Override a unit cell's header text */
 		formatColumn?: (column: GanttColumn, axis: GanttAxis) => string;
 		/** Override a group cell's header text (the month over its days, the year over its months) */
@@ -155,6 +175,8 @@
 </script>
 
 <script lang="ts">
+	import type { Attachment } from "svelte/attachments";
+	import { on } from "svelte/events";
 	import { twMerge } from "../../utils/tw-merge.js";
 	import Thc from "../Thc/Thc.svelte";
 	import {
@@ -167,10 +189,13 @@
 	import {
 		boundsOf,
 		buildGanttAxis,
+		columnRange,
+		fractionToColumn,
 		ganttAxisProblem,
 		placePoint,
 		placeRange,
 	} from "./gantt-geometry.js";
+	import { isDragPress, startPointerDrag } from "./gantt-drag.js";
 	import { t_default } from "./i18n.js";
 
 	let {
@@ -185,6 +210,7 @@
 		labels,
 		barLabels = "inside",
 		onSelect,
+		onSelectRange,
 		formatColumn,
 		formatGroup,
 		formatBarAria,
@@ -322,19 +348,127 @@
 			.filter((v): v is string => typeof v === "string" && v !== "")
 			.join(" – ");
 		const a = normalizeIsoDate(d.bar.from);
-		const b = normalizeIsoDate(d.bar.to ?? d.bar.from);
-		const when = !a
-			? ""
-			: !b || a === b || d.bar.milestone
-				? formatIsoDate(a, locale)
-				: formatIsoDateRange(a, b, locale);
-		return [name, when].filter(Boolean).join(": ");
+		const b = d.bar.milestone ? a : normalizeIsoDate(d.bar.to ?? d.bar.from);
+		return [name, a ? dates(a, b ?? a) : ""].filter(Boolean).join(": ");
+	}
+
+	function dates(a: IsoDate, b: IsoDate): string {
+		return a === b ? formatIsoDate(a, locale) : formatIsoDateRange(a, b, locale);
 	}
 
 	function barTag(bar: GanttBar) {
 		if (bar.disabled) return "span";
 		if (bar.href) return "a";
 		return onSelect ? "button" : "span";
+	}
+
+	// ---- dragging --------------------------------------------------------------
+
+	let viewportEl = $state<HTMLElement>();
+	let cornerEl = $state<HTMLElement>();
+
+	interface Drag {
+		/** The `key` of the row: `rows` may be replaced while the button is down */
+		rowKey: string | number;
+		/** Column indexes: where the press was, and where the pointer is */
+		anchor: number;
+		head: number;
+	}
+
+	let drag = $state.raw<Drag | null>(null);
+	/** Where the pointer is, relative to the root: the place of the dates label */
+	let dragAt = $state.raw({ x: 0, y: 0, flip: false });
+	let giveUpDrag: (() => void) | undefined;
+
+	$effect(() => () => giveUpDrag?.());
+
+	/** What the drag covers right now: what is drawn, and what the release reports. */
+	let range = $derived.by(() => {
+		if (!drag || !axis) return null;
+		const line = placed.find((l) => l.key === drag!.rowKey);
+		if (!line) return null;
+		const { row, rowIndex } = line;
+		return { ...columnRange(drag.anchor, drag.head, axis), row, rowIndex };
+	});
+	let rangePlacement = $derived(
+		range && axis ? placeRange(range.from, range.to, axis) : null
+	);
+
+	/** 0..1 position of a client x on the track. */
+	function trackFraction(x: number, track: HTMLElement): number {
+		const r = track.getBoundingClientRect();
+		return r.width ? Math.max(0, Math.min(1, (x - r.left) / r.width)) : 0;
+	}
+
+	/** The width the label column covers, which is none when nothing makes it stick. */
+	function stickyLeft(): number {
+		if (!cornerEl || getComputedStyle(cornerEl).position !== "sticky") return 0;
+		return cornerEl.offsetWidth;
+	}
+
+	function moveDragLabel(x: number, y: number) {
+		// the root, and not by `el`: that one is the consumer's to write
+		const r = viewportEl!.parentElement!.getBoundingClientRect();
+		const next = { x: x - r.left, y: y - r.top, flip: x - r.left > r.width / 2 };
+		if (next.x !== dragAt.x || next.y !== dragAt.y) dragAt = next;
+	}
+
+	// What keeps a press or a click to itself. An inert or disabled bar is not in it: it
+	// is a part of the track.
+	const OWN_PRESS = "a, button, input, select, textarea, [role='button']";
+
+	function isTaken(e: Event, track: HTMLElement): boolean {
+		const owner = (e.target as Element | null)?.closest?.(OWN_PRESS);
+		return !!owner && track.contains(owner);
+	}
+
+	/**
+	 * Makes a track selectable. Listeners of its own rather than `onclick`, which Svelte
+	 * delegates to the app's root: iOS Safari does not send that one from a plain element
+	 * (https://www.quirksmode.org/blog/archives/2010/09/click_event_del.html).
+	 */
+	function selectable(rowKey: string | number): Attachment<HTMLElement> {
+		return (track) => {
+			const columnAt = (x: number) => fractionToColumn(trackFraction(x, track), axis!);
+
+			const offPress = on(track, "pointerdown", (e) => {
+				if (!isDragPress(e) || isTaken(e, track) || !viewportEl) return;
+				const anchor = columnAt(e.clientX);
+				giveUpDrag = startPointerDrag(e, {
+					viewport: viewportEl,
+					insetLeft: stickyLeft(),
+					onDrag(x, y) {
+						// the window became one that cannot be drawn
+						if (!axis) return giveUpDrag?.();
+						const head = columnAt(x);
+						if (!drag || drag.head !== head) drag = { rowKey, anchor, head };
+						moveDragLabel(x, y);
+					},
+					onEnd(released) {
+						const detail = range;
+						drag = null;
+						if (released && detail) onSelectRange?.(detail);
+					},
+				});
+			});
+
+			// The press that did not become a drag, and every tap
+			const offClick = on(track, "click", (e) => {
+				const { left, right } = track.getBoundingClientRect();
+				// a click made by a script has no position, so it names no column
+				if (isTaken(e, track) || e.clientX < left || e.clientX > right) return;
+				const line = placed.find((l) => l.key === rowKey);
+				if (!line || !axis) return;
+				const column = columnAt(e.clientX);
+				const { row, rowIndex } = line;
+				onSelectRange?.({ ...columnRange(column, column, axis), row, rowIndex });
+			});
+
+			return () => {
+				offPress();
+				offClick();
+			};
+		};
 	}
 </script>
 
@@ -364,13 +498,15 @@
 	data-labels={showLabels ? "" : undefined}
 	data-bar-labels={barLabels}
 	data-invalid={problem?.reason}
+	data-select-range={onSelectRange ? "" : undefined}
+	data-dragging={range ? "range" : undefined}
 	style:--stuic-gantt-unit-width={typeof unitWidth === "number"
 		? `${unitWidth}px`
 		: undefined}
 	style:--_gantt-columns={axis?.columns.length}
 	{...rest}
 >
-	<div class={unstyled ? undefined : "stuic-gantt-viewport"}>
+	<div bind:this={viewportEl} class={unstyled ? undefined : "stuic-gantt-viewport"}>
 		{#if problem}
 			<div class={unstyled ? undefined : "stuic-gantt-invalid"}>
 				{#if invalid}
@@ -385,7 +521,7 @@
 			<div class={unstyled ? undefined : "stuic-gantt-inner"}>
 				<div class={_classHeader}>
 					{#if showLabels}
-						<div class={unstyled ? undefined : "stuic-gantt-corner"}>
+						<div bind:this={cornerEl} class={unstyled ? undefined : "stuic-gantt-corner"}>
 							{@render renderCorner?.({ axis })}
 						</div>
 					{/if}
@@ -444,7 +580,12 @@
 					</div>
 
 					{#each placed as line (line.key)}
-						<div class={_classRow} data-row-id={line.row.id}>
+						{@const target = range?.rowIndex === line.rowIndex}
+						<div
+							class={_classRow}
+							data-row-id={line.row.id}
+							data-drag-target={target ? "" : undefined}
+						>
 							{#if showLabels}
 								<div class={_classRowLabel}>
 									{#if renderRowLabel}
@@ -472,7 +613,7 @@
 									{/if}
 								</div>
 							{/if}
-							<div class={_classTrack}>
+							<div class={_classTrack} {@attach onSelectRange && selectable(line.key)}>
 								{#each line.bars as d (d.key)}
 									{@const tag = barTag(d.bar)}
 									<svelte:element
@@ -499,6 +640,15 @@
 										{@render barBody(d)}
 									</svelte:element>
 								{/each}
+								{#if target && rangePlacement}
+									<div
+										class={unstyled ? undefined : "stuic-gantt-range"}
+										style:left={pct(rangePlacement.start)}
+										style:width={pct(rangePlacement.end - rangePlacement.start)}
+										data-range
+										aria-hidden="true"
+									></div>
+								{/if}
 							</div>
 						</div>
 					{:else}
@@ -512,4 +662,17 @@
 			</div>
 		{/if}
 	</div>
+	{#if range}
+		<!-- Outside the viewport: inside, the one under the last row would make it scroll -->
+		<div
+			class={unstyled ? undefined : "stuic-gantt-drag-label"}
+			style:left="{dragAt.x}px"
+			style:top="{dragAt.y}px"
+			data-flip={dragAt.flip ? "" : undefined}
+			data-drag-label
+			aria-hidden="true"
+		>
+			{dates(range.from, range.to)}
+		</div>
+	{/if}
 </div>
