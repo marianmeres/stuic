@@ -2,9 +2,11 @@ import { describe, expect, test } from "vitest";
 import {
 	boundsOf,
 	buildGanttAxis,
+	clampShift,
 	columnRange,
 	dayToFraction,
 	fractionToColumn,
+	fractionToDay,
 	ganttAxisProblem,
 	isoWeekNumber,
 	placePoint,
@@ -275,6 +277,44 @@ describe("fractionToColumn", () => {
 		expect(fractionToColumn(-0.3, axis)).toBe(0);
 		expect(fractionToColumn(1, axis)).toBe(9);
 		expect(fractionToColumn(1.7, axis)).toBe(9);
+	});
+});
+
+describe("fractionToDay", () => {
+	test("undoes dayToFraction for every day, whatever the columns hold", () => {
+		for (const unit of ["day", "week", "month"] as const) {
+			const axis = buildGanttAxis("2028-01-10", "2028-04-20", { unit });
+			for (let day = 0; day < axis.totalDays; day++) {
+				const middle = dayToFraction(day + 0.5, axis);
+				expect(fractionToDay(middle, axis)).toBeCloseTo(day + 0.5, 6);
+			}
+		}
+	});
+
+	test("clamps to the ends of the axis", () => {
+		const axis = buildGanttAxis("2026-09-01", "2026-09-10");
+		expect(fractionToDay(-1, axis)).toBe(0);
+		expect(fractionToDay(1, axis)).toBe(10);
+		expect(fractionToDay(2, axis)).toBe(10);
+	});
+});
+
+describe("clampShift", () => {
+	const axis = buildGanttAxis("2026-09-01", "2026-09-10");
+
+	test("leaves a shift that keeps the range in view alone", () => {
+		expect(clampShift("2026-09-03", "2026-09-05", 4, axis)).toBe(4);
+		expect(clampShift("2026-09-03", "2026-09-05", -4, axis)).toBe(-4);
+	});
+
+	test("stops with one day still on the axis, at either end", () => {
+		expect(clampShift("2026-09-03", "2026-09-05", 99, axis)).toBe(7); // from = 10th
+		expect(clampShift("2026-09-03", "2026-09-05", -99, axis)).toBe(-4); // to = 1st
+	});
+
+	test("a range longer than the window can still move both ways", () => {
+		expect(clampShift("2026-08-01", "2026-10-01", 3, axis)).toBe(3);
+		expect(clampShift("2026-08-01", "2026-10-01", -3, axis)).toBe(-3);
 	});
 });
 

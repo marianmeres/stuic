@@ -62,7 +62,9 @@
 	--stuic-gantt-bar-opacity-disabled: 0.45;
 	--stuic-gantt-milestone-size: 0.875rem;
 
-	/* Dragging — the range being selected, and the dates shown at the pointer */
+	/* Dragging — a bar being moved, a range being selected, the dates at the pointer */
+	--stuic-gantt-bar-opacity-moving: 0.35;
+	--stuic-gantt-bar-shadow-moving: 0 2px 8px rgb(0 0 0 / 0.35);
 	--stuic-gantt-range-bg: color-mix(in srgb, var(--stuic-color-primary) 22%, transparent);
 	--stuic-gantt-range-border-color: var(--stuic-color-primary);
 	--stuic-gantt-drag-label-bg: var(--stuic-color-foreground);
@@ -468,16 +470,39 @@
 	}
 
 	/* ============================================================================
-	   DRAGGING — selecting a range (`onSelectRange`)
+	   DRAGGING — selecting a range (`onSelectRange`), moving a bar (`onMoveBar`)
 	   ============================================================================ */
 
 	.stuic-gantt[data-select-range] .stuic-gantt-track {
 		cursor: cell;
 	}
 
-	/* the pointer is captured by the viewport, so this is the one that shows */
-	.stuic-gantt[data-dragging="range"] .stuic-gantt-viewport {
+	.stuic-gantt-bar[data-movable] {
+		cursor: grab;
+	}
+
+	/* whatever the pointer is over: the drag goes on there too */
+	.stuic-gantt[data-dragging="range"]
+		:is(.stuic-gantt-viewport, .stuic-gantt-viewport *) {
 		cursor: cell;
+	}
+
+	.stuic-gantt[data-dragging="move"] :is(.stuic-gantt-viewport, .stuic-gantt-viewport *) {
+		cursor: grabbing;
+	}
+
+	/* the bar stays where it is, faded; the ghost is what moves, over the other bars */
+	.stuic-gantt-bar[data-moving] {
+		opacity: var(--stuic-gantt-bar-opacity-moving);
+	}
+
+	.stuic-gantt-bar[data-ghost] {
+		z-index: 1;
+		pointer-events: none;
+	}
+
+	.stuic-gantt-bar[data-ghost][data-kind="bar"] {
+		box-shadow: var(--stuic-gantt-bar-shadow-moving);
 	}
 
 	/* over the bars, and translucent: what the range runs across stays readable */

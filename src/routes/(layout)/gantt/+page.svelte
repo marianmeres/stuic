@@ -4,7 +4,10 @@
 		Button,
 		ButtonGroupRadio,
 		EmptyState,
+		addDaysIso,
 		iconCalendar,
+		type GanttBar,
+		type GanttMoveBarDetail,
 		type GanttRow,
 		type GanttSelectDetail,
 		type GanttSelectRangeDetail,
@@ -97,6 +100,7 @@
 					to: "2026-09-06",
 					intent: "primary",
 					title: "Job A — transport out to return",
+					data: "job-a",
 				},
 				{
 					from: "2026-09-03",
@@ -104,6 +108,7 @@
 					inset: true,
 					intent: "success",
 					title: "Job A — event days",
+					data: "job-a",
 				},
 				{ from: "2026-09-10", to: "2026-09-12", intent: "primary", title: "Job C" },
 			],
@@ -133,8 +138,38 @@
 		},
 	];
 
-	// The chart only reports what was selected; booking it is the page's own doing
+	// The chart only reports what was selected or moved; changing the rows is the page's
+	// own doing
+	let plan = $state.raw(PLAN);
 	let fleet = $state.raw(FLEET);
+
+	function reschedule({ bar, rowIndex, from, to }: GanttMoveBarDetail) {
+		plan = plan.map((row, i) =>
+			i === rowIndex
+				? { ...row, bars: row.bars.map((b) => (b === bar ? { ...b, from, to } : b)) }
+				: row
+		);
+	}
+
+	// Job A is two bars, its event days inside its transport. The chart does not know
+	// that they belong together, so it moves the one that was grabbed and the page takes
+	// the other one along, by the same number of days.
+	function reassign({ bar, rowIndex, toRowIndex, shiftDays }: GanttMoveBarDetail) {
+		const moved = fleet[rowIndex].bars.filter(
+			(b) => b === bar || (b.data !== undefined && b.data === bar.data)
+		);
+		const shift = (b: GanttBar): GanttBar => ({
+			...b,
+			from: addDaysIso(b.from as string, shiftDays),
+			to: addDaysIso((b.to ?? b.from) as string, shiftDays),
+		});
+		fleet = fleet.map((row, i) => {
+			let bars = row.bars;
+			if (i === rowIndex) bars = bars.filter((b) => !moved.includes(b));
+			if (i === toRowIndex) bars = [...bars, ...moved.map(shift)];
+			return bars === row.bars ? row : { ...row, bars };
+		});
+	}
 
 	function book({ from, to, rowIndex }: GanttSelectRangeDetail) {
 		fleet = fleet.map((row, i) =>
@@ -189,10 +224,21 @@
 			</label>
 		</div>
 
-		<Gantt rows={PLAN} {unit} {unitWidth} today="2026-09-24" locale="en-GB" {onSelect} />
+		<Gantt
+			rows={plan}
+			{unit}
+			{unitWidth}
+			from="2026-09-01"
+			to="2026-10-31"
+			today="2026-09-24"
+			locale="en-GB"
+			{onSelect}
+			onMoveBar={reschedule}
+		/>
 
 		<p class="text-muted-foreground text-sm">
-			Selected: <code>{selected || "—"}</code>
+			Selected: <code>{selected || "—"}</code>. <code>onMoveBar</code>: drag a bar or a
+			milestone with the mouse to reschedule it, by whole days at every scale.
 		</p>
 	</section>
 
@@ -203,11 +249,14 @@
 		</h2>
 		<p class="text-muted-foreground">
 			<code>onSelectRange</code>: click a day, or drag across several with the mouse, to
-			book them. Esc cancels a drag.
+			book them. <code>onMoveBar</code> with <code>moveAcrossRows</code>: drag a bar to
+			other days or to another truck. Esc cancels a drag.
 		</p>
 		<Gantt
 			rows={fleet}
 			onSelectRange={book}
+			onMoveBar={reassign}
+			moveAcrossRows
 			from="2026-08-31"
 			to="2026-09-20"
 			today="2026-09-08"

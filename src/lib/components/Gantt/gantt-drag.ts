@@ -9,7 +9,7 @@
 
 /** Movement (px) that turns a press into a drag. Less than that stays a click. */
 const THRESHOLD = 4;
-/** How close to the edge of the visible track (px) the chart starts to scroll. */
+/** How close to the edge of the visible part (px) the chart starts to scroll. */
 const EDGE = 32;
 /** Scroll speed (px/s) with the pointer at the edge or past it. */
 const MAX_SPEED = 900;
@@ -17,12 +17,14 @@ const MAX_SPEED = 900;
 export interface PointerDragOptions {
 	/** The scroll container. */
 	viewport: HTMLElement;
-	/** Width (px) of what covers the container's left side: the sticky label column. */
-	insetLeft?: number;
+	/** What covers the container's edges (px): the sticky label column and header. */
+	insets?: { left: number; top: number };
+	/** Scroll up and down too, for a drag that can end in another row. */
+	vertical?: boolean;
 	/**
 	 * The pointer moved, or the chart scrolled under it. Never called for a press that
-	 * stays a click. `x` is kept within the visible track, so a drag covers what can be
-	 * seen and scrolling is what extends it.
+	 * stays a click. The position is kept within the visible part of the tracks, so a
+	 * drag reaches what can be seen and scrolling is what extends it.
 	 */
 	onDrag: (x: number, y: number) => void;
 	/** The drag is over: released (`true`), or given up (`false`). Only after an `onDrag`. */
@@ -41,7 +43,7 @@ export function isDragPress(e: PointerEvent): boolean {
  */
 export function startPointerDrag(
 	down: PointerEvent,
-	{ viewport, insetLeft = 0, onDrag, onEnd }: PointerDragOptions
+	{ viewport, insets, vertical, onDrag, onEnd }: PointerDragOptions
 ): () => void {
 	const { pointerId, clientX: startX, clientY: startY } = down;
 	let x = startX;
@@ -50,17 +52,44 @@ export function startPointerDrag(
 	let phase: "pressed" | "dragging" | "cancelled" | "done" = "pressed";
 	let frame = 0;
 	let lastTime = 0;
-	let scrollRest = 0;
+	const rest = { x: 0, y: 0 };
 
-	/** The part of the track that is in view, in client coordinates. */
-	function visibleX(): [number, number] {
-		const left = viewport.getBoundingClientRect().left + viewport.clientLeft;
-		return [left + insetLeft, left + viewport.clientWidth];
+	/** The part of the tracks that is in view, in client coordinates. */
+	function visible() {
+		const r = viewport.getBoundingClientRect();
+		const left = r.left + viewport.clientLeft;
+		const top = r.top + viewport.clientTop;
+		return {
+			x: [left + (insets?.left ?? 0), left + viewport.clientWidth] as const,
+			y: [top + (insets?.top ?? 0), top + viewport.clientHeight] as const,
+		};
 	}
 
+	const within = (v: number, [min, max]: readonly [number, number]) =>
+		Math.max(min, Math.min(max - 1, v));
+
 	function report() {
-		const [left, right] = visibleX();
-		onDrag(Math.max(left, Math.min(right - 1, x)), y);
+		const area = visible();
+		onDrag(within(x, area.x), within(y, area.y));
+	}
+
+	/**
+	 * How hard the pointer pulls at an edge, -1..1. Only in the direction of the drag:
+	 * one that starts at an edge and heads inwards must not scroll away from under it.
+	 */
+	function pull(at: number, start: number, [min, max]: readonly [number, number]) {
+		const edge = Math.min(EDGE, (max - min) / 4);
+		if (at > start && at > max - edge) return Math.min(1, (at - (max - edge)) / edge);
+		if (at < start && at < min + edge) return Math.max(-1, (at - (min + edge)) / edge);
+		return 0;
+	}
+
+	/** Whole px to scroll now. The scroll offsets drop fractions, so those are saved up. */
+	function step(axis: "x" | "y", distance: number) {
+		rest[axis] += distance;
+		const px = Math.trunc(rest[axis]);
+		rest[axis] -= px;
+		return px;
 	}
 
 	// Runs for as long as the drag does: it scrolls at the edges, and it also picks up a
@@ -68,18 +97,11 @@ export function startPointerDrag(
 	function tick(time: number) {
 		const seconds = lastTime ? Math.min(50, time - lastTime) / 1000 : 0;
 		lastTime = time;
-		const [left, right] = visibleX();
-		const edge = Math.min(EDGE, (right - left) / 4);
-		// only in the direction of the drag: one that starts at an edge and heads
-		// inwards must not scroll away from under the pointer
-		let speed = 0;
-		if (x > startX && x > right - edge) speed = (x - (right - edge)) / edge;
-		else if (x < startX && x < left + edge) speed = (x - (left + edge)) / edge;
-		// `scrollLeft` drops fractions, so a slow scroll has to save them up
-		scrollRest += Math.max(-1, Math.min(1, speed)) * MAX_SPEED * seconds;
-		const px = Math.trunc(scrollRest);
-		scrollRest -= px;
-		if (px) viewport.scrollLeft += px;
+		const area = visible();
+		const dx = step("x", pull(x, startX, area.x) * MAX_SPEED * seconds);
+		const dy = vertical ? step("y", pull(y, startY, area.y) * MAX_SPEED * seconds) : 0;
+		if (dx) viewport.scrollLeft += dx;
+		if (dy) viewport.scrollTop += dy;
 		report();
 		if (phase === "dragging") frame = requestAnimationFrame(tick);
 	}

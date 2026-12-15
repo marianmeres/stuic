@@ -10,38 +10,41 @@ to: "2026-09-03"` is three days, and no timezone can shift a bar by one. Columns
 can be days, weeks or months; bars are positioned through the columns, so a
 February column is the same width as March while still holding fewer days.
 
-Read-only by design — it can report a range picked with the mouse
-([Selecting a range](#selecting-a-range)), but it never changes `rows`, and there is
-no drag-to-reschedule and there are no dependency arrows. For a vertical event list (activity feeds, audit logs) use `Timeline` instead.
+It never changes `rows`. With a callback it reports a range picked with the mouse
+([Selecting a range](#selecting-a-range)) or a bar dropped somewhere else
+([Moving bars](#moving-bars)), and applying that is up to you. There is no resizing of
+bars and there are no dependency arrows. For a vertical event list (activity feeds, audit logs) use `Timeline` instead.
 
 ## Props
 
-| Prop            | Type                                  | Default    | Description                                                           |
-| --------------- | ------------------------------------- | ---------- | --------------------------------------------------------------------- |
-| `rows`          | `GanttRow[]`                          | required   | The lanes, in display order (sort them yourself)                      |
-| `from`          | `string \| Date`                      | -          | Window start, inclusive. Default: the earliest date in `rows`         |
-| `to`            | `string \| Date`                      | -          | Window end, inclusive. Default: the latest date in `rows`             |
-| `unit`          | `"day" \| "week" \| "month"`          | `"day"`    | Column granularity; `week`/`month` snap the window out to whole units |
-| `weekStartsOn`  | `1`–`7`                               | `1`        | First day of a week for `unit="week"` (1 = Monday … 7 = Sunday)       |
-| `locale`        | `string`                              | -          | BCP 47 tag for month/weekday names and the default `aria-label`s      |
-| `today`         | `string \| Date \| null`              | today      | The day the marker line sits on; `null` removes it                    |
-| `unitWidth`     | `number \| "fit"`                     | token      | **Minimum** column width in px (the zoom); `"fit"` drops the minimum  |
-| `labels`        | `boolean`                             | auto       | Show the left label column; defaults to on when any row has a `label` |
-| `barLabels`     | `"inside" \| "after" \| "none"`       | `"inside"` | Where a bar's own `label` is drawn                                    |
-| `onSelect`      | `(detail: GanttSelectDetail) => void` | -          | Bar click / Enter / Space — also what makes bars focusable buttons    |
-| `onSelectRange` | `(d: GanttSelectRangeDetail) => void` | -          | Click or mouse drag on a track — see [below](#selecting-a-range)      |
-| `formatColumn`  | `(column, axis) => string`            | -          | Override a unit cell's header text                                    |
-| `formatGroup`   | `(group, axis) => string`             | -          | Override a group cell's header text                                   |
-| `formatBarAria` | `(detail) => string`                  | -          | Override a bar's accessible name                                      |
-| `t`             | `TranslateFn`                         | English    | The text shown when the window cannot be drawn — see [i18n](#i18n)    |
-| `unstyled`      | `boolean`                             | `false`    | Skip all default styling (the `data-*` contract stays)                |
-| `class`         | `string`                              | -          | Additional CSS classes (merged via twMerge)                           |
-| `classHeader`   | `string`                              | -          | Class for the sticky header                                           |
-| `classRow`      | `string`                              | -          | Class for every row                                                   |
-| `classRowLabel` | `string`                              | -          | Class for every left-column cell                                      |
-| `classTrack`    | `string`                              | -          | Class for every row's track                                           |
-| `classBar`      | `string`                              | -          | Class for every bar                                                   |
-| `el`            | `HTMLElement`                         | -          | Element reference (bindable)                                          |
+| Prop             | Type                                   | Default    | Description                                                           |
+| ---------------- | -------------------------------------- | ---------- | --------------------------------------------------------------------- |
+| `rows`           | `GanttRow[]`                           | required   | The lanes, in display order (sort them yourself)                      |
+| `from`           | `string \| Date`                       | -          | Window start, inclusive. Default: the earliest date in `rows`         |
+| `to`             | `string \| Date`                       | -          | Window end, inclusive. Default: the latest date in `rows`             |
+| `unit`           | `"day" \| "week" \| "month"`           | `"day"`    | Column granularity; `week`/`month` snap the window out to whole units |
+| `weekStartsOn`   | `1`–`7`                                | `1`        | First day of a week for `unit="week"` (1 = Monday … 7 = Sunday)       |
+| `locale`         | `string`                               | -          | BCP 47 tag for month/weekday names and the default `aria-label`s      |
+| `today`          | `string \| Date \| null`               | today      | The day the marker line sits on; `null` removes it                    |
+| `unitWidth`      | `number \| "fit"`                      | token      | **Minimum** column width in px (the zoom); `"fit"` drops the minimum  |
+| `labels`         | `boolean`                              | auto       | Show the left label column; defaults to on when any row has a `label` |
+| `barLabels`      | `"inside" \| "after" \| "none"`        | `"inside"` | Where a bar's own `label` is drawn                                    |
+| `onSelect`       | `(detail: GanttSelectDetail) => void`  | -          | Bar click / Enter / Space — also what makes bars focusable buttons    |
+| `onSelectRange`  | `(d: GanttSelectRangeDetail) => void`  | -          | Click or mouse drag on a track — see [below](#selecting-a-range)      |
+| `onMoveBar`      | `(detail: GanttMoveBarDetail) => void` | -          | A bar was dropped in a new place — see [Moving bars](#moving-bars)    |
+| `moveAcrossRows` | `boolean`                              | `false`    | With `onMoveBar`: a bar may be dropped in another row                 |
+| `formatColumn`   | `(column, axis) => string`             | -          | Override a unit cell's header text                                    |
+| `formatGroup`    | `(group, axis) => string`              | -          | Override a group cell's header text                                   |
+| `formatBarAria`  | `(detail) => string`                   | -          | Override a bar's accessible name                                      |
+| `t`              | `TranslateFn`                          | English    | The text shown when the window cannot be drawn — see [i18n](#i18n)    |
+| `unstyled`       | `boolean`                              | `false`    | Skip all default styling (the `data-*` contract stays)                |
+| `class`          | `string`                               | -          | Additional CSS classes (merged via twMerge)                           |
+| `classHeader`    | `string`                               | -          | Class for the sticky header                                           |
+| `classRow`       | `string`                               | -          | Class for every row                                                   |
+| `classRowLabel`  | `string`                               | -          | Class for every left-column cell                                      |
+| `classTrack`     | `string`                               | -          | Class for every row's track                                           |
+| `classBar`       | `string`                               | -          | Class for every bar                                                   |
+| `el`             | `HTMLElement`                          | -          | Element reference (bindable)                                          |
 
 Any other attribute (`aria-label`, `style`, `data-*`, …) is passed to the root `<div>`.
 
@@ -74,7 +77,8 @@ default: the chart says the window is invalid, see
 | `inset`     | `boolean`        | Draw thinner and on top — an emphasis range inside a wider bar of the row    |
 | `href`      | `string`         | Renders the bar as a link                                                    |
 | `title`     | `string`         | Native tooltip — the cheap way to show what a bar has no room for            |
-| `disabled`  | `boolean`        | Not clickable, dimmed                                                        |
+| `disabled`  | `boolean`        | Not clickable, not movable, dimmed                                           |
+| `movable`   | `boolean`        | `false` pins this bar while `onMoveBar` makes the rest movable               |
 | `id`        | `string`         | Stable key (falls back to the index)                                         |
 | `class`     | `string`         | Additional classes for this bar                                              |
 | `data`      | `unknown`        | Anything of yours — handed back by `onSelect`                                |
@@ -192,8 +196,8 @@ the dates: a click gives the column that was clicked, a drag every column it tou
   pointer strays.
 - It is made of whole columns: with `unit="month"` a click gives the whole month, also
   where that reaches past the `from` / `to` that were asked for.
-- A bar with a click of its own (`onSelect`, `href`) keeps it, and no drag starts there. Any
-  other bar, a `disabled` one included, is a part of the track. A drag may run across bars:
+- A bar with a use of its own (`onSelect`, `href`, or movable) keeps the press. Any other
+  bar, a `disabled` one included, is a part of the track. A drag may run across bars:
   whether the range is free is for the callback to decide.
 - The dates show at the pointer during a drag, Esc cancels it, and the chart scrolls when
   the pointer is held at its left or right edge.
@@ -203,6 +207,52 @@ the dates: a click gives the column that was clicked, a drag every column it tou
 It is a shortcut, not the only way in: a finger can tap a column, but dragging one scrolls
 the chart, and there is no keyboard equivalent. Keep a regular "New booking" button next
 to the chart.
+
+### Moving bars
+
+`onMoveBar` makes the bars (milestones too) movable with the mouse. **The chart does not
+move anything itself**: it shows where the bar would go, calls you on the drop, and draws
+what is in `rows`. Update them and the bar is in its new place; leave them and it is back
+where it was.
+
+```svelte
+<script lang="ts">
+	let rows = $state.raw<GanttRow[]>(/* … */);
+
+	function onMoveBar({ bar, rowIndex, from, to }: GanttMoveBarDetail) {
+		rows = rows.map((row, i) =>
+			i !== rowIndex
+				? row
+				: { ...row, bars: row.bars.map((b) => (b === bar ? { ...b, from, to } : b)) }
+		);
+	}
+</script>
+
+<Gantt {rows} {onMoveBar} />
+```
+
+When the new dates have to be saved first, still update `rows` right away and put them back
+if saving fails. Otherwise the bar jumps back for as long as the request takes.
+
+`GanttMoveBarDetail` is `{ bar, barIndex, row, rowIndex, toRow, toRowIndex, from, to, shiftDays }`:
+the bar and the row as they are in `rows`, the row it was dropped in, its new dates
+(`YYYY-MM-DD`, inclusive) and by how many days they moved (negative is earlier).
+
+- A bar moves by whole **days** at every `unit`, and keeps its length. The new dates show at
+  the pointer, since a month column does not tell its days apart.
+- It stays in its row. `moveAcrossRows` lets it go to another one, which is right for
+  resource lanes (a job goes to another truck) and wrong for a plan whose rows are the tasks.
+- `onSelect` and `href` work as before: they get the clicks, a drag is not one. Dropping a
+  bar where it was reports nothing, and Esc cancels.
+- `disabled` bars do not move, and `movable: false` pins a single one.
+- One day of the bar always stays in the window, so it cannot be dropped out of sight.
+- Only the grabbed bar moves during the drag. Where several belong together (an `inset` one
+  and the bar around it), shift the others by `shiftDays` in the callback.
+- `renderBar` also draws the bar being dragged. It gets the new dates and the target row.
+
+As with ranges, this is for the mouse only: a finger scrolls the chart, so it cannot move a
+bar by accident, and there is no keyboard equivalent. Give people a form with the dates,
+opened from `onSelect` for example.
 
 ### Zoom, scales and fitting
 
@@ -348,8 +398,8 @@ The built-in texts use none of the values; they are there for a catalog of your 
   localized date range — only plain-string labels can contribute, so give
   html/component labels a `title` or use `formatBarAria`.
 - The gridlines, weekend shading and the today line are `aria-hidden`.
-- `onSelectRange` is for pointers only. Offer the same thing as a button or a form, see
-  [Selecting a range](#selecting-a-range).
+- `onSelectRange` and `onMoveBar` are for pointers only. Offer the same thing as a button or
+  a form, see [Selecting a range](#selecting-a-range) and [Moving bars](#moving-bars).
 
 ## CSS Variables
 
@@ -388,6 +438,8 @@ The built-in texts use none of the values; they are there for a catalog of your 
 | `--stuic-gantt-bar-progress-bg`       | bar color, darkened              | The `progress` fill               |
 | `--stuic-gantt-bar-opacity-disabled`  | `0.45`                           | Disabled bar                      |
 | `--stuic-gantt-milestone-size`        | `0.875rem`                       | Diamond size                      |
+| `--stuic-gantt-bar-opacity-moving`    | `0.35`                           | A bar's old place while it moves  |
+| `--stuic-gantt-bar-shadow-moving`     | a soft drop shadow               | The bar under the pointer         |
 | `--stuic-gantt-range-bg`              | translucent primary              | The range while it is dragged     |
 | `--stuic-gantt-range-border-color`    | `--stuic-color-primary`          | Its two ends                      |
 | `--stuic-gantt-drag-label-bg`         | `--stuic-color-foreground`       | The dates at the pointer          |
@@ -426,14 +478,15 @@ often does not). Set the token and both follow it.
 
 Kept in `unstyled` mode too — they describe the data, not the styling.
 
-| Element           | Attributes                                                                                                              |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| root              | `data-unit`, `data-fit`, `data-labels`, `data-bar-labels`, `data-invalid` (the reason, while undrawable)                |
-| header group cell | `data-group` (`"2026-09"` / `"2026"`)                                                                                   |
-| header unit cell  | `data-date`, `data-weekend`, `data-today`                                                                               |
-| gridline          | `data-weekend`, `data-today`                                                                                            |
-| today line        | `data-today-marker`                                                                                                     |
-| root, dragging    | `data-select-range` (`onSelectRange` is set), `data-dragging` (`"range"`, while it lasts)                               |
-| row               | `data-row-id`, `data-drag-target` (the drag is in this row)                                                             |
-| dragged range     | `data-range`; the dates at the pointer: `data-drag-label`, `data-flip` (they are left of it)                            |
-| bar               | `data-kind` (`bar`/`milestone`), `data-intent`, `data-inset`, `data-disabled`, `data-clipped-start`, `data-clipped-end` |
+| Element           | Attributes                                                                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| root              | `data-unit`, `data-fit`, `data-labels`, `data-bar-labels`, `data-invalid` (the reason, while undrawable)                                               |
+| header group cell | `data-group` (`"2026-09"` / `"2026"`)                                                                                                                  |
+| header unit cell  | `data-date`, `data-weekend`, `data-today`                                                                                                              |
+| gridline          | `data-weekend`, `data-today`                                                                                                                           |
+| today line        | `data-today-marker`                                                                                                                                    |
+| root, dragging    | `data-select-range` (`onSelectRange` is set), `data-dragging` (`"range"` / `"move"`, while it lasts)                                                   |
+| row               | `data-row-id`, `data-drag-target` (the drag is in this row)                                                                                            |
+| dragged range     | `data-range`; the dates at the pointer: `data-drag-label`, `data-flip` (they are left of it)                                                           |
+| bar               | `data-kind` (`bar`/`milestone`), `data-intent`, `data-inset`, `data-disabled`, `data-clipped-start`, `data-clipped-end`, `data-movable`, `data-moving` |
+| bar being dragged | `data-ghost`, and a bar's `data-kind`, `data-intent`, `data-inset`, `data-clipped-*`                                                                   |

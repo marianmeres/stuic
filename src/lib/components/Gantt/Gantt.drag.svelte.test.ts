@@ -434,3 +434,259 @@ test("unstyled: the same callbacks, the data contract, and no classes", async ()
 	fire(t, "pointerup", at(container, 0, 5.5));
 	expect(dates(onSelectRange)).toEqual([["2026-09-04", "2026-09-06", 3, "a"]]);
 });
+
+// ============================================================================
+// onMoveBar
+// ============================================================================
+
+const moves = (fn: ReturnType<typeof vi.fn>) =>
+	fn.mock.calls.map(([d]) => [d.from, d.to, d.shiftDays, d.row.id, d.toRow.id]);
+const ghost = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-ghost]");
+
+test("without onMoveBar a bar does not move", async () => {
+	const { container } = await chart({ onSelect: () => {} });
+	expect(bar(container, 0).hasAttribute("data-movable")).toBe(false);
+	fire(bar(container, 0), "pointerdown", at(container, 0, 0.5));
+	fire(bar(container, 0), "pointermove", at(container, 0, 4.5));
+	await frames();
+	expect(ghost(container)).toBeNull();
+});
+
+test("a real mouse drag moves a bar by whole days; it is not a click on it as well", async () => {
+	const onMoveBar = vi.fn();
+	const onSelect = vi.fn();
+	const onSelectRange = vi.fn();
+	const { container } = await chart({ onMoveBar, onSelect, onSelectRange });
+	const r = track(container, 1).getBoundingClientRect();
+	const col = r.width / 10;
+	await userEvent.dragAndDrop(bar(container, 1), track(container, 1), {
+		sourcePosition: { x: col * 0.5, y: 5 },
+		targetPosition: { x: col * 6.5, y: r.height / 2 },
+	});
+	await frames();
+	expect(moves(onMoveBar)).toEqual([["2026-09-07", "2026-09-08", 2, "b", "b"]]);
+	const [detail] = onMoveBar.mock.calls[0];
+	expect(detail.bar).toBe(ROWS[1].bars[0]); // yours, untouched
+	expect(detail).toMatchObject({ barIndex: 0, rowIndex: 1, toRowIndex: 1 });
+	expect(onSelect).not.toHaveBeenCalled();
+	expect(onSelectRange).not.toHaveBeenCalled();
+
+	// a plain click is still the bar's, and nobody else's
+	await userEvent.click(bar(container, 1));
+	expect(onSelect).toHaveBeenCalledOnce();
+	expect(onMoveBar).toHaveBeenCalledOnce();
+	expect(onSelectRange).not.toHaveBeenCalled();
+});
+
+test("while moving: a ghost with the new dates, the bar itself faded in its place", async () => {
+	const { container } = await chart({ onMoveBar: vi.fn() });
+	const b = bar(container, 1);
+	fire(b, "pointerdown", at(container, 1, 4.5));
+	fire(b, "pointermove", at(container, 1, 1.5));
+	await frames();
+	expect(b.style.left).toBe("40%");
+	expect(b.hasAttribute("data-moving")).toBe(true);
+	expect(ghost(container)!.style.left).toBe("10%");
+	expect(ghost(container)!.style.width).toBe("20%");
+	expect(ghost(container)!.textContent!.trim()).toBe("Two");
+	expect(container.querySelector("[data-drag-label]")!.textContent!.trim()).toBe(
+		"Sep 2 – 3, 2026"
+	);
+	expect(root(container).getAttribute("data-dragging")).toBe("move");
+
+	fire(b, "pointerup", at(container, 1, 1.5));
+	await frames();
+	// nobody updated `rows`, so nothing has changed
+	expect(ghost(container)).toBeNull();
+	expect(b.hasAttribute("data-moving")).toBe(false);
+	expect(b.style.left).toBe("40%");
+});
+
+test("rows updated in the callback: the bar is in its new place", async () => {
+	let rows = ROWS;
+	const onMoveBar = vi.fn(({ barIndex, rowIndex, from, to }) => {
+		rows = rows.map((row, i) =>
+			i === rowIndex
+				? {
+						...row,
+						bars: row.bars.map((b, j) => (j === barIndex ? { ...b, from, to } : b)),
+					}
+				: row
+		);
+		return rerender({ rows });
+	});
+	const { container, rerender } = await chart({ onMoveBar });
+	await drag(bar(container, 1), at(container, 1, 4.5), at(container, 1, 5.5));
+	expect(bar(container, 1).style.left).toBe("50%");
+	await drag(bar(container, 1), at(container, 1, 5.5), at(container, 1, 6.5));
+	expect(bar(container, 1).style.left).toBe("60%");
+	expect(moves(onMoveBar).at(-1)).toEqual(["2026-09-07", "2026-09-08", 1, "b", "b"]);
+});
+
+test("dropped where it was, or given up with Escape: no callback", async () => {
+	const onMoveBar = vi.fn();
+	const { container } = await chart({ onMoveBar });
+	const b = bar(container, 1);
+	fire(b, "pointerdown", at(container, 1, 4.5));
+	fire(b, "pointermove", at(container, 1, 8.5));
+	fire(b, "pointermove", at(container, 1, 4.6));
+	fire(b, "pointerup", at(container, 1, 4.6));
+	expect(onMoveBar).not.toHaveBeenCalled();
+
+	fire(b, "pointerdown", at(container, 1, 4.5));
+	fire(b, "pointermove", at(container, 1, 8.5));
+	document.body.dispatchEvent(
+		new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+	);
+	fire(b, "pointerup", at(container, 1, 8.5));
+	expect(onMoveBar).not.toHaveBeenCalled();
+});
+
+test("a bar cannot be dropped out of view, however far it is dragged", async () => {
+	const onMoveBar = vi.fn();
+	const rows: GanttRow[] = [{ id: "a", bars: [{ from: "2026-09-04" }] }];
+	const { container } = await chart({ rows, onMoveBar });
+	// Held by its left edge and pulled to the right end of the track, that is closer to
+	// seven days than to six, and seven would be the 11th: past the window, so gone.
+	const left = at(container, 0, 3.1);
+	await drag(bar(container, 0), left, { x: left.x + 900, y: left.y });
+	expect(moves(onMoveBar)).toEqual([["2026-09-10", "2026-09-10", 6, "a", "a"]]);
+	// and the other way around
+	onMoveBar.mockClear();
+	const right = at(container, 0, 3.9);
+	await drag(bar(container, 0), right, { x: right.x - 900, y: right.y });
+	expect(moves(onMoveBar)).toEqual([["2026-09-01", "2026-09-01", -3, "a", "a"]]);
+});
+
+test("a bar that reaches past the window moves with its real dates", async () => {
+	const onMoveBar = vi.fn();
+	const rows: GanttRow[] = [
+		{ id: "a", bars: [{ from: "2026-08-20", to: "2026-09-04" }] },
+	];
+	const { container } = await chart({ rows, onMoveBar });
+	await drag(bar(container, 0), at(container, 0, 3.5), at(container, 0, 5.5));
+	expect(moves(onMoveBar)).toEqual([["2026-08-22", "2026-09-06", 2, "a", "a"]]);
+});
+
+test("week and month columns: still by days, with the length kept", async () => {
+	const onMoveBar = vi.fn();
+	const rows: GanttRow[] = [
+		{ id: "a", bars: [{ from: "2026-01-20", to: "2026-02-10" }] },
+	];
+	const { container } = await chart(
+		{ rows, onMoveBar, unit: "month", from: "2026-01-01", to: "2026-04-30" },
+		802 // 4 columns, 200px each
+	);
+	// from the middle of January the 25th to the middle of March the 1st: 35 days
+	const from = at(container, 0, 24.5 / 31, 4);
+	const to = at(container, 0, 2 + 0.5 / 31, 4);
+	await drag(bar(container, 0), from, to);
+	expect(moves(onMoveBar)).toEqual([["2026-02-24", "2026-03-17", 35, "a", "a"]]);
+});
+
+test("what moves: milestones and links do; disabled and movable: false do not", async () => {
+	const onMoveBar = vi.fn();
+	const onSelectRange = vi.fn();
+	const rows: GanttRow[] = [
+		{ id: "m", bars: [{ from: "2026-09-03", milestone: true, label: "Go" }] },
+		{ id: "l", bars: [{ from: "2026-09-03", to: new Date(2026, 8, 4), href: "#x" }] },
+		{ id: "d", bars: [{ from: "2026-09-03", disabled: true }] },
+		{ id: "p", bars: [{ from: "2026-09-03", movable: false }] },
+	];
+	const { container } = await chart({ rows, onMoveBar, onSelectRange });
+	for (let i = 0; i < 4; i++) {
+		await drag(bar(container, i), at(container, i, 2.5), at(container, i, 4.5));
+	}
+	expect(moves(onMoveBar)).toEqual([
+		["2026-09-05", "2026-09-05", 2, "m", "m"],
+		["2026-09-05", "2026-09-06", 2, "l", "l"],
+	]);
+	// the other two have nothing of their own, so they are a part of the track
+	expect(dates(onSelectRange).map((d) => d[3])).toEqual(["d", "p"]);
+});
+
+test("a finger does not move a bar, its tap still selects it", async () => {
+	const onMoveBar = vi.fn();
+	const onSelect = vi.fn();
+	const { container } = await chart({ onMoveBar, onSelect });
+	const b = bar(container, 1);
+	fire(b, "pointerdown", at(container, 1, 4.5), { pointerType: "touch" });
+	fire(b, "pointermove", at(container, 1, 7.5), { pointerType: "touch" });
+	await frames();
+	expect(ghost(container)).toBeNull();
+	fire(b, "pointerup", at(container, 1, 7.5), { pointerType: "touch" });
+	expect(onMoveBar).not.toHaveBeenCalled();
+	click(b, at(container, 1, 4.5));
+	expect(onSelect).toHaveBeenCalledOnce();
+});
+
+test("only moveAcrossRows lets a bar into another row", async () => {
+	const onMoveBar = vi.fn();
+	const { container, rerender } = await chart({ onMoveBar });
+	await drag(bar(container, 1), at(container, 1, 4.5), at(container, 0, 5.5));
+	expect(moves(onMoveBar)).toEqual([["2026-09-06", "2026-09-07", 1, "b", "b"]]);
+
+	onMoveBar.mockClear();
+	await rerender({ moveAcrossRows: true });
+	const b = bar(container, 1);
+	fire(b, "pointerdown", at(container, 1, 4.5));
+	fire(b, "pointermove", at(container, 0, 5.5));
+	await frames();
+	expect(track(container, 0).contains(ghost(container))).toBe(true);
+	expect(container.querySelector("[data-drag-target]")!.getAttribute("data-row-id")).toBe(
+		"a"
+	);
+	fire(b, "pointerup", at(container, 0, 5.5));
+	expect(moves(onMoveBar)).toEqual([["2026-09-06", "2026-09-07", 1, "b", "a"]]);
+	expect(onMoveBar.mock.calls[0][0]).toMatchObject({ rowIndex: 1, toRowIndex: 0 });
+
+	// another row on the same days is a move too
+	onMoveBar.mockClear();
+	await drag(b, at(container, 1, 4.5), at(container, 0, 4.5));
+	expect(moves(onMoveBar)).toEqual([["2026-09-05", "2026-09-06", 0, "b", "a"]]);
+});
+
+test("rows without an id: the first one is a place to drop in like any other", async () => {
+	const onMoveBar = vi.fn();
+	const rows = ROWS.map(({ bars }) => ({ bars }));
+	const { container } = await chart({ rows, onMoveBar, moveAcrossRows: true });
+	await drag(bar(container, 1), at(container, 1, 4.5), at(container, 0, 4.5));
+	expect(onMoveBar.mock.calls[0][0]).toMatchObject({ rowIndex: 1, toRowIndex: 0 });
+	// far past the last row is the last row
+	const p = at(container, 1, 0.5);
+	await drag(bar(container, 0), at(container, 0, 0.5), { x: p.x, y: p.y + 400 });
+	expect(onMoveBar.mock.calls[1][0]).toMatchObject({ rowIndex: 0, toRowIndex: 1 });
+});
+
+test("with moveAcrossRows the chart scrolls down to rows that are not in view", async () => {
+	const onMoveBar = vi.fn();
+	const rows: GanttRow[] = Array.from({ length: 12 }, (_, i) => ({
+		id: `r${i}`,
+		bars: i ? [] : [{ from: "2026-09-05" }],
+	}));
+	const style = "--stuic-gantt-max-height: 200px;";
+	const { container } = await chart({ rows, onMoveBar, moveAcrossRows: true, style });
+	const vp = viewport(container);
+	expect(vp.scrollHeight).toBeGreaterThan(vp.clientHeight);
+	const b = bar(container, 0);
+	const p = at(container, 0, 4.5);
+	const bottom = { x: p.x, y: vp.getBoundingClientRect().bottom + 20 };
+	fire(b, "pointerdown", p);
+	fire(b, "pointermove", bottom);
+	await expect.poll(() => vp.scrollTop).toBe(vp.scrollHeight - vp.clientHeight);
+	await frames();
+	fire(b, "pointerup", bottom);
+	expect(moves(onMoveBar)).toEqual([["2026-09-05", "2026-09-05", 0, "r0", "r11"]]);
+});
+
+test("the bar removed in the middle of a move: nothing to report", async () => {
+	const onMoveBar = vi.fn();
+	const { container, rerender } = await chart({ onMoveBar });
+	fire(bar(container, 1), "pointerdown", at(container, 1, 4.5));
+	fire(bar(container, 1), "pointermove", at(container, 1, 6.5));
+	await frames();
+	await rerender({ rows: [ROWS[0], { id: "b", bars: [] }] });
+	expect(ghost(container)).toBeNull();
+	fire(window, "pointerup", at(container, 1, 6.5));
+	expect(onMoveBar).not.toHaveBeenCalled();
+});

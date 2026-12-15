@@ -41,8 +41,10 @@
 		href?: string;
 		/** Native tooltip (`title`) — the cheap way to show the detail a bar has no room for */
 		title?: string;
-		/** Not clickable, dimmed */
+		/** Not clickable, not movable, dimmed */
 		disabled?: boolean;
+		/** `false` pins this one bar while `onMoveBar` makes the rest movable */
+		movable?: boolean;
 		/** Additional classes for this bar */
 		class?: string;
 		/** Anything of yours — handed back by `onSelect` */
@@ -90,6 +92,25 @@
 		rowIndex: number;
 	}
 
+	/** What `onMoveBar` receives: where the bar was, and where it was dropped. */
+	export interface GanttMoveBarDetail {
+		/** The bar as it is in `rows`, its dates still the old ones */
+		bar: GanttBar;
+		barIndex: number;
+		/** The row the bar is in */
+		row: GanttRow;
+		rowIndex: number;
+		/** The row it was dropped in. The same one, unless `moveAcrossRows` */
+		toRow: GanttRow;
+		toRowIndex: number;
+		/** The new first day, inclusive (`YYYY-MM-DD`) */
+		from: IsoDate;
+		/** The new last day, **inclusive**. The length of the bar never changes */
+		to: IsoDate;
+		/** Days between the old dates and the new ones; negative is earlier */
+		shiftDays: number;
+	}
+
 	export interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
 		/** The lanes, in display order (sort them yourself) */
 		rows: GanttRow[];
@@ -132,6 +153,14 @@
 		 * taps a column but does not drag: that scrolls the chart.
 		 */
 		onSelectRange?: (detail: GanttSelectRangeDetail) => void;
+		/**
+		 * Makes the bars movable with the mouse, by whole days at every `unit`, and fires
+		 * when one is dropped in a new place. The chart does not move it: the bar is back
+		 * where it was unless the callback updates `rows`. A finger never moves a bar.
+		 */
+		onMoveBar?: (detail: GanttMoveBarDetail) => void;
+		/** With `onMoveBar`: a bar may also be dropped in another row */
+		moveAcrossRows?: boolean;
 		/** Override a unit cell's header text */
 		formatColumn?: (column: GanttColumn, axis: GanttAxis) => string;
 		/** Override a group cell's header text (the month over its days, the year over its months) */
@@ -185,12 +214,15 @@
 		normalizeIsoDate,
 		todayIso,
 		addDaysIso,
+		orderedRange,
 	} from "../Calendar/iso-date.js";
 	import {
 		boundsOf,
 		buildGanttAxis,
+		clampShift,
 		columnRange,
 		fractionToColumn,
+		fractionToDay,
 		ganttAxisProblem,
 		placePoint,
 		placeRange,
@@ -211,6 +243,8 @@
 		barLabels = "inside",
 		onSelect,
 		onSelectRange,
+		onMoveBar,
+		moveAcrossRows = false,
 		formatColumn,
 		formatGroup,
 		formatBarAria,
@@ -356,6 +390,10 @@
 		return a === b ? formatIsoDate(a, locale) : formatIsoDateRange(a, b, locale);
 	}
 
+	function barClass(bar: GanttBar) {
+		return cx("stuic-gantt-bar", twMerge(classBarProp, bar.class));
+	}
+
 	function barTag(bar: GanttBar) {
 		if (bar.disabled) return "span";
 		if (bar.href) return "a";
@@ -365,15 +403,17 @@
 	// ---- dragging --------------------------------------------------------------
 
 	let viewportEl = $state<HTMLElement>();
+	let headEl = $state<HTMLElement>();
 	let cornerEl = $state<HTMLElement>();
+	let bodyEl = $state<HTMLElement>();
 
-	interface Drag {
-		/** The `key` of the row: `rows` may be replaced while the button is down */
-		rowKey: string | number;
+	type Key = string | number;
+
+	// Rows and bars by their `key`: `rows` may be replaced while the button is down
+	type Drag =
 		/** Column indexes: where the press was, and where the pointer is */
-		anchor: number;
-		head: number;
-	}
+		| { kind: "range"; rowKey: Key; anchor: number; head: number }
+		| { kind: "move"; rowKey: Key; barKey: Key; toRowKey: Key; shiftDays: number };
 
 	let drag = $state.raw<Drag | null>(null);
 	/** Where the pointer is, relative to the root: the place of the dates label */
@@ -382,10 +422,12 @@
 
 	$effect(() => () => giveUpDrag?.());
 
-	/** What the drag covers right now: what is drawn, and what the release reports. */
+	const lineOf = (key: Key) => placed.find((l) => l.key === key);
+
+	/** The range being selected: what is drawn, and what the release reports. */
 	let range = $derived.by(() => {
-		if (!drag || !axis) return null;
-		const line = placed.find((l) => l.key === drag!.rowKey);
+		if (drag?.kind !== "range" || !axis) return null;
+		const line = lineOf(drag.rowKey);
 		if (!line) return null;
 		const { row, rowIndex } = line;
 		return { ...columnRange(drag.anchor, drag.head, axis), row, rowIndex };
@@ -394,16 +436,74 @@
 		range && axis ? placeRange(range.from, range.to, axis) : null
 	);
 
+	/** The bar being moved: what the release reports, and the ghost that is drawn. */
+	let move = $derived.by(() => {
+		if (drag?.kind !== "move" || !axis) return null;
+		const { barKey, shiftDays } = drag;
+		const line = lineOf(drag.rowKey);
+		const toLine = lineOf(drag.toRowKey);
+		const source = line?.bars.find((b) => b.key === barKey);
+		if (!source || !toLine) return null;
+
+		const { bar, barIndex, row, rowIndex } = source;
+		const { row: toRow, rowIndex: toRowIndex } = toLine;
+		const [from, to] = barDates(bar).map((iso) => addDaysIso(iso, shiftDays));
+		const detail: GanttMoveBarDetail = {
+			bar,
+			barIndex,
+			row,
+			rowIndex,
+			toRow,
+			toRowIndex,
+			from,
+			to,
+			shiftDays,
+		};
+		const ghost: PlacedBar = {
+			...source,
+			bar: { ...bar, from, to },
+			row: toRow,
+			rowIndex: toRowIndex,
+			placement: bar.milestone ? null : placeRange(from, to, axis),
+			point: bar.milestone ? placePoint(from, axis) : null,
+		};
+		return { source, detail, ghost };
+	});
+
+	let dragRowIndex = $derived(range?.rowIndex ?? move?.ghost.rowIndex);
+	let dragDates = $derived(range ?? move?.detail);
+
+	/** First and last day of a bar that is on the chart, so its dates do parse. */
+	function barDates(bar: GanttBar): [IsoDate, IsoDate] {
+		const a = normalizeIsoDate(bar.from)!;
+		return orderedRange(a, bar.milestone ? a : normalizeIsoDate(bar.to ?? bar.from)!);
+	}
+
+	const isMovable = (bar: GanttBar) =>
+		!!onMoveBar && !bar.disabled && bar.movable !== false;
+
 	/** 0..1 position of a client x on the track. */
 	function trackFraction(x: number, track: HTMLElement): number {
 		const r = track.getBoundingClientRect();
 		return r.width ? Math.max(0, Math.min(1, (x - r.left) / r.width)) : 0;
 	}
 
-	/** The width the label column covers, which is none when nothing makes it stick. */
-	function stickyLeft(): number {
-		if (!cornerEl || getComputedStyle(cornerEl).position !== "sticky") return 0;
-		return cornerEl.offsetWidth;
+	/** What the label column and the header cover: nothing, when nothing makes them stick. */
+	function stickyInsets() {
+		const sticks = (el?: HTMLElement) =>
+			!!el && getComputedStyle(el).position === "sticky";
+		return {
+			left: sticks(cornerEl) ? cornerEl!.offsetWidth : 0,
+			top: sticks(headEl) ? headEl!.offsetHeight : 0,
+		};
+	}
+
+	/** The row at a client y, the first or the last one for a y past them. */
+	function rowKeyAt(y: number): Key | undefined {
+		const els = bodyEl!.children; // [0] is the grid layer
+		let i = els.length - 1;
+		while (i > 1 && y < els[i].getBoundingClientRect().top) i--;
+		return placed[i - 1]?.key;
 	}
 
 	function moveDragLabel(x: number, y: number) {
@@ -415,7 +515,7 @@
 
 	// What keeps a press or a click to itself. An inert or disabled bar is not in it: it
 	// is a part of the track.
-	const OWN_PRESS = "a, button, input, select, textarea, [role='button']";
+	const OWN_PRESS = "a, button, input, select, textarea, [role='button'], [data-movable]";
 
 	function isTaken(e: Event, track: HTMLElement): boolean {
 		const owner = (e.target as Element | null)?.closest?.(OWN_PRESS);
@@ -427,7 +527,7 @@
 	 * delegates to the app's root: iOS Safari does not send that one from a plain element
 	 * (https://www.quirksmode.org/blog/archives/2010/09/click_event_del.html).
 	 */
-	function selectable(rowKey: string | number): Attachment<HTMLElement> {
+	function selectable(rowKey: Key): Attachment<HTMLElement> {
 		return (track) => {
 			const columnAt = (x: number) => fractionToColumn(trackFraction(x, track), axis!);
 
@@ -436,12 +536,14 @@
 				const anchor = columnAt(e.clientX);
 				giveUpDrag = startPointerDrag(e, {
 					viewport: viewportEl,
-					insetLeft: stickyLeft(),
+					insets: stickyInsets(),
 					onDrag(x, y) {
 						// the window became one that cannot be drawn
 						if (!axis) return giveUpDrag?.();
 						const head = columnAt(x);
-						if (!drag || drag.head !== head) drag = { rowKey, anchor, head };
+						if (drag?.kind !== "range" || drag.head !== head) {
+							drag = { kind: "range", rowKey, anchor, head };
+						}
 						moveDragLabel(x, y);
 					},
 					onEnd(released) {
@@ -457,7 +559,7 @@
 				const { left, right } = track.getBoundingClientRect();
 				// a click made by a script has no position, so it names no column
 				if (isTaken(e, track) || e.clientX < left || e.clientX > right) return;
-				const line = placed.find((l) => l.key === rowKey);
+				const line = lineOf(rowKey);
 				if (!line || !axis) return;
 				const column = columnAt(e.clientX);
 				const { row, rowIndex } = line;
@@ -469,6 +571,46 @@
 				offClick();
 			};
 		};
+	}
+
+	/** A press on a movable bar. Until the pointer really moves it is still a click. */
+	function pressBar(e: PointerEvent, d: PlacedBar, rowKey: Key) {
+		if (!isDragPress(e) || !axis || !viewportEl) return;
+		const track = (e.currentTarget as HTMLElement).parentElement!;
+		const barKey = d.key;
+		const [from, to] = barDates(d.bar);
+		const dayAt = (x: number) => fractionToDay(trackFraction(x, track), axis!);
+		const grabbed = dayAt(e.clientX);
+
+		giveUpDrag = startPointerDrag(e, {
+			viewport: viewportEl,
+			insets: stickyInsets(),
+			vertical: moveAcrossRows,
+			onDrag(x, y) {
+				if (!axis) return giveUpDrag?.();
+				// Whole days, not columns: a bar has dates of its own, and snapped to a
+				// week or a month it would come out with another length.
+				const days = Math.round(dayAt(x) - grabbed);
+				const shiftDays = clampShift(from, to, days, axis);
+				const toRowKey = (moveAcrossRows ? rowKeyAt(y) : undefined) ?? rowKey;
+				if (
+					drag?.kind !== "move" ||
+					drag.shiftDays !== shiftDays ||
+					drag.toRowKey !== toRowKey
+				) {
+					drag = { kind: "move", rowKey, barKey, toRowKey, shiftDays };
+				}
+				moveDragLabel(x, y);
+			},
+			onEnd(released) {
+				const detail = move?.detail;
+				drag = null;
+				if (!released || !detail) return;
+				// dropped where it was
+				if (!detail.shiftDays && detail.toRowIndex === detail.rowIndex) return;
+				onMoveBar?.(detail);
+			},
+		});
 	}
 </script>
 
@@ -499,7 +641,7 @@
 	data-bar-labels={barLabels}
 	data-invalid={problem?.reason}
 	data-select-range={onSelectRange ? "" : undefined}
-	data-dragging={range ? "range" : undefined}
+	data-dragging={range ? "range" : move ? "move" : undefined}
 	style:--stuic-gantt-unit-width={typeof unitWidth === "number"
 		? `${unitWidth}px`
 		: undefined}
@@ -519,7 +661,7 @@
 			</div>
 		{:else if axis}
 			<div class={unstyled ? undefined : "stuic-gantt-inner"}>
-				<div class={_classHeader}>
+				<div bind:this={headEl} class={_classHeader}>
 					{#if showLabels}
 						<div bind:this={cornerEl} class={unstyled ? undefined : "stuic-gantt-corner"}>
 							{@render renderCorner?.({ axis })}
@@ -559,7 +701,7 @@
 					</div>
 				</div>
 
-				<div class={unstyled ? undefined : "stuic-gantt-body"}>
+				<div bind:this={bodyEl} class={unstyled ? undefined : "stuic-gantt-body"}>
 					<!-- One grid layer for the whole body: the alternative is a cell per
 				     row per column, which is rows×columns nodes for the same pixels. -->
 					<div class={unstyled ? undefined : "stuic-gantt-grid"} aria-hidden="true">
@@ -580,7 +722,7 @@
 					</div>
 
 					{#each placed as line (line.key)}
-						{@const target = range?.rowIndex === line.rowIndex}
+						{@const target = dragRowIndex === line.rowIndex}
 						<div
 							class={_classRow}
 							data-row-id={line.row.id}
@@ -618,7 +760,7 @@
 									{@const tag = barTag(d.bar)}
 									<svelte:element
 										this={tag}
-										class={cx("stuic-gantt-bar", twMerge(classBarProp, d.bar.class))}
+										class={barClass(d.bar)}
 										href={tag === "a" ? d.bar.href : undefined}
 										type={tag === "button" ? "button" : undefined}
 										role={tag === "span" ? "img" : undefined}
@@ -629,6 +771,8 @@
 										data-intent={d.bar.intent}
 										data-inset={d.bar.inset ? "" : undefined}
 										data-disabled={d.bar.disabled ? "" : undefined}
+										data-movable={isMovable(d.bar) ? "" : undefined}
+										data-moving={move?.source === d ? "" : undefined}
 										data-clipped-start={d.placement?.clippedStart ? "" : undefined}
 										data-clipped-end={d.placement?.clippedEnd ? "" : undefined}
 										style:left={pct(d.point ?? d.placement!.start)}
@@ -636,6 +780,9 @@
 											? pct(d.placement.end - d.placement.start)
 											: undefined}
 										onclick={d.bar.disabled || !onSelect ? undefined : () => onSelect(d)}
+										onpointerdown={isMovable(d.bar)
+											? (e: PointerEvent) => pressBar(e, d, line.key)
+											: undefined}
 									>
 										{@render barBody(d)}
 									</svelte:element>
@@ -648,6 +795,24 @@
 										data-range
 										aria-hidden="true"
 									></div>
+								{:else if target && move}
+									{@const { ghost } = move}
+									<span
+										class={barClass(ghost.bar)}
+										style:left={pct(ghost.point ?? ghost.placement!.start)}
+										style:width={ghost.placement
+											? pct(ghost.placement.end - ghost.placement.start)
+											: undefined}
+										data-kind={ghost.bar.milestone ? "milestone" : "bar"}
+										data-intent={ghost.bar.intent}
+										data-inset={ghost.bar.inset ? "" : undefined}
+										data-clipped-start={ghost.placement?.clippedStart ? "" : undefined}
+										data-clipped-end={ghost.placement?.clippedEnd ? "" : undefined}
+										data-ghost
+										aria-hidden="true"
+									>
+										{@render barBody(ghost)}
+									</span>
 								{/if}
 							</div>
 						</div>
@@ -662,7 +827,7 @@
 			</div>
 		{/if}
 	</div>
-	{#if range}
+	{#if dragDates}
 		<!-- Outside the viewport: inside, the one under the last row would make it scroll -->
 		<div
 			class={unstyled ? undefined : "stuic-gantt-drag-label"}
@@ -672,7 +837,7 @@
 			data-drag-label
 			aria-hidden="true"
 		>
-			{dates(range.from, range.to)}
+			{dates(dragDates.from, dragDates.to)}
 		</div>
 	{/if}
 </div>

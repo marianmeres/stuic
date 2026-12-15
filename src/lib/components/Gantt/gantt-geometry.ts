@@ -352,6 +352,33 @@ export function fractionToColumn(fraction: number, axis: GanttAxis): number {
 	return Math.max(0, Math.min(n - 1, Math.floor(fraction * n)));
 }
 
+/**
+ * The day offset at a track position: the inverse of {@link dayToFraction}, through
+ * the columns like it. Fractional, so the difference of two positions can be rounded
+ * to whole days after the subtraction and not before.
+ */
+export function fractionToDay(fraction: number, axis: GanttAxis): number {
+	const n = axis.columns.length;
+	const at = Math.max(0, Math.min(n, fraction * n));
+	const col = axis.columns[Math.min(n - 1, Math.floor(at))];
+	return col.offset + (at - col.index) * col.days;
+}
+
+/**
+ * `shift` (days) limited so that a `[from, to]` range moved by it keeps at least one
+ * day on the axis. A bar dropped outside the window would be gone from the chart.
+ */
+export function clampShift(
+	from: IsoDate,
+	to: IsoDate,
+	shift: number,
+	axis: GanttAxis
+): number {
+	const min = daysBetweenIso(to, axis.start);
+	const max = daysBetweenIso(from, axis.end);
+	return Math.max(min, Math.min(max, shift));
+}
+
 /** A run of whole columns as dates, both ends inclusive. */
 export interface GanttColumnRange {
 	from: IsoDate;
