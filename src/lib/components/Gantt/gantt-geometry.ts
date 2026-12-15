@@ -464,3 +464,78 @@ export function boundsOf(
 	}
 	return min && max ? { from: min, to: max } : null;
 }
+
+/** What {@link assignLanes} needs to know about a bar. */
+export interface GanttLaneItem {
+	/** First and last day, inclusive and in order. The real ones, not clipped to the window. */
+	from: IsoDate;
+	to: IsoDate;
+	/** Goes on the lane of the bar it lies inside, see {@link assignLanes}. */
+	inset?: boolean;
+	/** A point: nothing can lie inside it. */
+	milestone?: boolean;
+	group?: string;
+	/** Already has this lane, and keeps it. */
+	lane?: number;
+}
+
+/**
+ * The lane (0-based) of every item, in the order given: items that share a day get
+ * different ones. The first free lane wins, handed out by start, the longer first on a
+ * tie. Ends are inclusive, so an item that starts the day after another one ends can
+ * follow it on the same lane.
+ *
+ * An `inset` item takes no lane. It goes on the one of the item around it: of its own
+ * `group` if there is such, else the nearest one before it in the order given, else the
+ * nearest after. (Two bookings over the same days both lie around either one's inset, so
+ * the dates alone do not tell.) An item of another `group` is never the one around it.
+ * With nothing around it, it gets a lane like any other.
+ *
+ * `limit` caps the number of lanes: an item with no free one goes on the last.
+ */
+export function assignLanes(
+	items: readonly GanttLaneItem[],
+	limit: number = Infinity
+): number[] {
+	const overlaps = (a: GanttLaneItem, b: GanttLaneItem) =>
+		compareIso(a.from, b.to) <= 0 && compareIso(b.from, a.to) <= 0;
+
+	const hosts = items.map((item, i) => {
+		if (!item.inset) return -1;
+		const around = items.flatMap((o, j) =>
+			!o.inset &&
+			!o.milestone &&
+			compareIso(o.from, item.from) <= 0 &&
+			compareIso(o.to, item.to) >= 0 &&
+			(!o.group || !item.group || o.group === item.group)
+				? [j]
+				: []
+		);
+		const own = around.filter((j) => item.group && items[j].group === item.group);
+		const from = own.length ? own : around;
+		return from.findLast((j) => j < i) ?? from[0] ?? -1;
+	});
+
+	const lanes = items.map((item) => item.lane ?? -1);
+	const taken: GanttLaneItem[][] = [];
+	const take = (i: number) => (taken[lanes[i]] ??= []).push(items[i]);
+
+	const own = items.map((_, i) => i).filter((i) => hosts[i] < 0);
+	for (const i of own) if (lanes[i] >= 0) take(i);
+
+	const waiting = own
+		.filter((i) => lanes[i] < 0)
+		.sort(
+			(a, b) =>
+				compareIso(items[a].from, items[b].from) || compareIso(items[b].to, items[a].to)
+		);
+	for (const i of waiting) {
+		let lane = 0;
+		while (taken[lane]?.some((o) => overlaps(o, items[i]))) lane++;
+		lanes[i] = Math.min(lane, limit - 1);
+		take(i);
+	}
+
+	// last: the one around an inset item may have been waiting itself
+	return lanes.map((lane, i) => (lane < 0 ? lanes[hosts[i]] : lane));
+}

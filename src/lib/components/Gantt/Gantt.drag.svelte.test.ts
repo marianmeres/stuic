@@ -1,4 +1,5 @@
 import { render } from "vitest-browser-svelte";
+import { createRawSnippet } from "svelte";
 import { userEvent } from "vitest/browser";
 import { afterEach, expect, test, vi } from "vitest";
 import Gantt, { type GanttRow } from "./Gantt.svelte";
@@ -83,6 +84,7 @@ async function chart(props: Record<string, unknown> = {}, width = 402) {
 
 const dates = (fn: ReturnType<typeof vi.fn>) =>
 	fn.mock.calls.map(([d]) => [d.from, d.to, d.days, d.row.id]);
+const via = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map(([d]) => d.via);
 
 // a drag a failed test left open must not reach into the next one
 afterEach(() => void fire(window, "pointercancel", { x: 0, y: 0 }));
@@ -111,6 +113,7 @@ test("a real click selects one column, once", async () => {
 	});
 	expect(dates(onSelectRange)).toEqual([["2026-09-03", "2026-09-03", 1, "b"]]);
 	expect(onSelectRange.mock.calls[0][0].rowIndex).toBe(1);
+	expect(via(onSelectRange)).toEqual(["click"]);
 });
 
 test("a real mouse drag selects every column touched, and its click is not a second call", async () => {
@@ -130,6 +133,17 @@ test("a real mouse drag selects every column touched, and its click is not a sec
 	await userEvent.click(track(container, 0), { position: position(8.5) });
 	expect(onSelectRange).toHaveBeenCalledTimes(2);
 	expect(onclick).toHaveBeenCalledOnce();
+	expect(via(onSelectRange)).toEqual(["drag", "click"]);
+});
+
+test("a drag inside one column has the dates of a click, and says that it was a drag", async () => {
+	const onSelectRange = vi.fn();
+	const { container } = await chart({ onSelectRange });
+	await drag(track(container, 0), at(container, 0, 3.2), at(container, 0, 3.8));
+	click(track(container, 0), at(container, 0, 3.5));
+	const day = ["2026-09-04", "2026-09-04", 1, "a"];
+	expect(dates(onSelectRange)).toEqual([day, day]);
+	expect(via(onSelectRange)).toEqual(["drag", "click"]);
 });
 
 test("dragging backwards reports the same ordered range", async () => {
@@ -270,6 +284,7 @@ test("a finger does not drag (that is how the chart scrolls), but its tap select
 
 	click(t, at(container, 0, 3.5));
 	expect(dates(onSelectRange)).toEqual([["2026-09-04", "2026-09-04", 1, "a"]]);
+	expect(via(onSelectRange)).toEqual(["click"]);
 });
 
 test("only the main button drags, and a release nobody saw ends the drag", async () => {
@@ -689,4 +704,225 @@ test("the bar removed in the middle of a move: nothing to report", async () => {
 	expect(ghost(container)).toBeNull();
 	fire(window, "pointerup", at(container, 1, 6.5));
 	expect(onMoveBar).not.toHaveBeenCalled();
+});
+
+// ============================================================================
+// group: bars that move together
+// ============================================================================
+
+const ghosts = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>("[data-ghost]")];
+const moving = (c: HTMLElement) =>
+	[...c.querySelectorAll<HTMLElement>("[data-moving]")].map((b) => b.title);
+
+/** A press on a bar and a move, the button still down. */
+async function hold(target: HTMLElement, from: Point, to: Point) {
+	fire(target, "pointerdown", from);
+	fire(target, "pointermove", to);
+	await frames();
+}
+
+// the inner one is given first, so it is not the order that draws it over the outer one
+const JOB: GanttRow[] = [
+	{
+		id: "a",
+		bars: [
+			{ from: "2026-09-03", title: "in", inset: true, group: "job", movable: false },
+			{ from: "2026-09-02", to: "2026-09-04", title: "out", group: "job" },
+			{ from: "2026-09-08", title: "other", group: "x" },
+			{ from: "2026-09-10", title: "single" },
+		],
+	},
+	{ id: "b", bars: [{ from: "2026-09-02", title: "elsewhere", group: "job" }] },
+];
+const titled = (c: HTMLElement, title: string) =>
+	c.querySelector<HTMLElement>(`.stuic-gantt-bar[title="${title}"]`)!;
+
+test("a group moves as one: a ghost each, all of it faded, one callback", async () => {
+	const onMoveBar = vi.fn();
+	const { container } = await chart({ rows: JOB, onMoveBar, moveAcrossRows: true });
+	const out = titled(container, "out");
+	await hold(out, at(container, 0, 1.2), at(container, 1, 3.2));
+	// not the bar of the same name in another row
+	expect(moving(container)).toEqual(["in", "out"]);
+	const g = ghosts(container);
+	expect(g.map((x) => [x.style.left, x.style.width])).toEqual([
+		["30%", "30%"],
+		["40%", "10%"], // the inset one last: over the bar it is inside of
+	]);
+	expect(g[1].hasAttribute("data-inset")).toBe(true);
+	expect(g.every((x) => track(container, 1).contains(x))).toBe(true);
+
+	fire(out, "pointerup", at(container, 1, 3.2));
+	await frames();
+	expect(moves(onMoveBar)).toEqual([["2026-09-04", "2026-09-06", 2, "a", "b"]]);
+	expect(onMoveBar.mock.calls[0][0].bar).toBe(JOB[0].bars[1]);
+	expect(ghosts(container)).toEqual([]);
+	expect(moving(container)).toEqual([]);
+});
+
+test("a bar without a group, or with one of its own, moves alone", async () => {
+	const { container } = await chart({ rows: JOB, onMoveBar: vi.fn() });
+	for (const [title, column] of [
+		["single", 9.5],
+		["other", 7.5],
+	] as const) {
+		const b = titled(container, title);
+		await hold(b, at(container, 0, column), at(container, 0, 5.5));
+		expect(moving(container)).toEqual([title]);
+		expect(ghosts(container).length).toBe(1);
+		fire(b, "pointercancel", at(container, 0, 5.5));
+		await frames();
+	}
+});
+
+test("a group at the window's edge: the grabbed bar stays in it, the others come and go", async () => {
+	const onMoveBar = vi.fn();
+	const rows: GanttRow[] = [
+		{
+			id: "a",
+			bars: [
+				{ from: "2026-08-30", title: "before", group: "g" }, // not drawn
+				{ from: "2026-09-03", title: "grabbed", group: "g" },
+				{ from: "2026-09-04", title: "after", group: "g" },
+				{ from: "not a date", title: "broken", group: "g" },
+			],
+		},
+	];
+	const { container } = await chart({ rows, onMoveBar });
+	const b = titled(container, "grabbed");
+	await hold(b, at(container, 0, 2.5), at(container, 0, 4.5)); // +2: Sep 1, 5, 6
+	expect(ghosts(container).map((x) => x.style.left)).toEqual(["0%", "40%", "50%"]);
+	const far = { ...at(container, 0, 9.9) };
+	far.x += 300;
+	fire(b, "pointermove", far); // +7: Sep 6 and 10, and the 11th is out
+	await frames();
+	expect(ghosts(container).map((x) => x.style.left)).toEqual(["50%", "90%"]);
+	fire(b, "pointerup", far);
+	expect(moves(onMoveBar)).toEqual([["2026-09-10", "2026-09-10", 7, "a", "a"]]);
+});
+
+// ============================================================================
+// moving with overlap="stack"
+// ============================================================================
+
+const lane = (el: HTMLElement) => el.dataset.lane;
+const top = (el: HTMLElement) => Math.round(el.getBoundingClientRect().top);
+
+const STACKED: GanttRow[] = [
+	{ id: "a", bars: [{ from: "2026-09-01", to: "2026-09-02", title: "mover" }] },
+	{
+		id: "b",
+		bars: [
+			{ from: "2026-09-01", to: "2026-09-05", title: "b0" },
+			{ from: "2026-09-04", to: "2026-09-08", title: "b1" },
+		],
+	},
+];
+
+test("stacked: the ghost takes the first free lane, the others and the row stay as they are", async () => {
+	const { container } = await chart({
+		rows: STACKED,
+		overlap: "stack",
+		onMoveBar: vi.fn(),
+		moveAcrossRows: true,
+	});
+	const mover = titled(container, "mover");
+	const height = track(container, 1).offsetHeight;
+	const to = async (row: number, column: number) => {
+		fire(mover, "pointermove", at(container, row, column));
+		await frames();
+		const [g] = ghosts(container);
+		return { lane: lane(g), top: top(g) };
+	};
+	const [b0, b1] = [titled(container, "b0"), titled(container, "b1")];
+
+	fire(mover, "pointerdown", at(container, 0, 0.5));
+	// Sep 2–3: the first lane is taken, the second is not
+	expect(await to(1, 1.5)).toEqual({ lane: "1", top: top(b1) });
+	// Sep 6–7: the other way around
+	expect(await to(1, 5.5)).toEqual({ lane: "0", top: top(b0) });
+	// Sep 4–5: both are, so it lies over the last one, and the row does not grow
+	expect(await to(1, 3.5)).toEqual({ lane: "1", top: top(b1) });
+	expect(track(container, 1).offsetHeight).toBe(height);
+	expect([lane(b0), lane(b1)]).toEqual(["0", "1"]);
+	// in its own row it is not in its own way
+	expect(await to(0, 1.5)).toEqual({ lane: "0", top: top(mover) });
+});
+
+test("stacked: a bar dragged in its own row makes room for itself, and the rest keep theirs", async () => {
+	const { container } = await chart({
+		rows: [STACKED[1]],
+		overlap: "stack",
+		onMoveBar: vi.fn(),
+	});
+	const [b0, b1] = [titled(container, "b0"), titled(container, "b1")];
+	await hold(b0, at(container, 0, 0.5), at(container, 0, 1.5));
+	expect(lane(ghosts(container)[0])).toBe("0");
+	expect(lane(b1)).toBe("1"); // would be 0 without the one being moved
+	fire(b0, "pointercancel", at(container, 0, 1.5));
+	await frames();
+
+	await hold(b1, at(container, 0, 7.5), at(container, 0, 8.5));
+	expect(lane(ghosts(container)[0])).toBe("1"); // Sep 5 is still shared
+	fire(b1, "pointermove", at(container, 0, 9.5));
+	await frames();
+	expect(lane(ghosts(container)[0])).toBe("0");
+});
+
+test("stacked: a group's inset ghost stays inside its own bar", async () => {
+	const rows: GanttRow[] = [
+		{
+			id: "a",
+			bars: [
+				{ from: "2026-09-01", to: "2026-09-03", title: "out", group: "job" },
+				{ from: "2026-09-02", title: "in", inset: true, group: "job" },
+			],
+		},
+		STACKED[1],
+	];
+	const { container } = await chart({
+		rows,
+		overlap: "stack",
+		onMoveBar: vi.fn(),
+		moveAcrossRows: true,
+	});
+	// all of it fits inside b0 too, so the dates alone would put the inset one there
+	await hold(titled(container, "out"), at(container, 1, 0.5), at(container, 1, 0.6));
+	expect(ghosts(container).map(lane)).toEqual(["1", "1"]);
+});
+
+// ============================================================================
+// the strip under a row
+// ============================================================================
+
+const strip = (c: HTMLElement, row: number) =>
+	c.querySelectorAll<HTMLElement>("[data-strip]")[row];
+const cell = createRawSnippet(() => ({ render: () => `<span>1</span>` }));
+
+test("the strip is not the track: a press there selects nothing, a drop there is in its row", async () => {
+	const onSelectRange = vi.fn();
+	const onMoveBar = vi.fn();
+	const { container } = await chart({
+		renderRowStrip: cell,
+		onSelectRange,
+		onMoveBar,
+		moveAcrossRows: true,
+	});
+	const inStrip = (row: number, column: number) => {
+		const r = strip(container, row).getBoundingClientRect();
+		return { x: at(container, row, column).x, y: r.top + r.height / 2 };
+	};
+	const target = strip(container, 0).children[3] as HTMLElement;
+	click(target, inStrip(0, 3.5));
+	await drag(target, inStrip(0, 3.5), inStrip(0, 6.5));
+	expect(onSelectRange).not.toHaveBeenCalled();
+	expect(onMoveBar).not.toHaveBeenCalled();
+
+	// the last row's strip, and the first one's, which has a row below it
+	await drag(bar(container, 0), at(container, 0, 0.5), inStrip(1, 0.5));
+	await drag(bar(container, 1), at(container, 1, 4.5), inStrip(0, 5.5));
+	expect(moves(onMoveBar)).toEqual([
+		["2026-09-01", "2026-09-02", 0, "a", "b"],
+		["2026-09-06", "2026-09-07", 1, "b", "a"],
+	]);
 });

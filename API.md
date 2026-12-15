@@ -1238,21 +1238,23 @@ Responsive data table with paging, row selection, batch actions, and mobile card
 
 #### `Gantt`
 
-Horizontal schedule chart — project plans (task per row, progress, milestones) and resource lanes (many bars per row). Whole-day ranges, inclusive at both ends; day, week or month columns.
+Horizontal schedule chart — project plans (task per row, progress, milestones) and resources (many bars per row, stacked where they overlap). Whole-day ranges, inclusive at both ends; day, week or month columns.
 
 | Prop             | Type                            | Default    | Description                                                |
 | ---------------- | ------------------------------- | ---------- | ---------------------------------------------------------- |
-| `rows`           | `GanttRow[]`                    | required   | The lanes, in display order                                |
+| `rows`           | `GanttRow[]`                    | required   | The rows, in display order                                 |
 | `from` / `to`    | `IsoDate \| Date`               | bar extent | The window, inclusive at both ends                         |
 | `unit`           | `"day" \| "week" \| "month"`    | `"day"`    | Column granularity                                         |
 | `unitWidth`      | `number \| "fit"`               | `2.5rem`   | **Minimum** column width in px; `"fit"` drops the minimum  |
 | `today`          | `IsoDate \| Date \| null`       | today      | The marker line's day; `null` removes it                   |
 | `labels`         | `boolean`                       | auto       | Left label column — on when any row has a `label`          |
 | `barLabels`      | `"inside" \| "after" \| "none"` | `"inside"` | Where a bar's own label is drawn                           |
+| `overlap`        | `"line" \| "stack"`             | `"line"`   | `"stack"`: bars that share a day get lanes of their own    |
 | `onSelect`       | `(detail) => void`              | —          | Bar click; also what turns bars into focusable `<button>`s |
 | `onSelectRange`  | `(detail) => void`              | —          | Click or mouse drag on a row's track: the dates it covered |
 | `onMoveBar`      | `(detail) => void`              | —          | A bar was dropped in a new place (mouse only)              |
 | `moveAcrossRows` | `boolean`                       | `false`    | With `onMoveBar`: also into another row                    |
+| `renderRowStrip` | `Snippet<[{ row, column, … }]>` | —          | One cell per column under every row's track                |
 | `invalid`        | `Snippet<[GanttAxisProblem]>`   | message    | Replaces the chart when the window cannot be drawn         |
 | `t`              | `TranslateFn`                   | English    | That built-in message (see `createGanttT`)                 |
 
@@ -1282,9 +1284,13 @@ Horizontal schedule chart — project plans (task per row, progress, milestones)
 />
 ```
 
-`onSelectRange` gets `{ from, to, days, row, rowIndex }`: whole columns, inclusive, in the row where the drag started. Bars with a click of their own keep it.
+`overlap="stack"` hands out lanes by the bars' dates, first free one first; two bars that only touch share one, and the row grows with its lanes. An `inset` bar stays on the lane of the bar it lies inside. Each bar has `data-lane`.
 
-`onMoveBar` gets `{ bar, barIndex, row, rowIndex, toRow, toRowIndex, from, to, shiftDays }`. A bar moves by whole days at every `unit` and keeps its length. The chart never changes `rows`: update them in the callback (before saving, not after), or the bar is back where it was. `bar.movable: false` pins one bar, `disabled` ones never move.
+`renderRowStrip` (with `renderRowStripLabel` for the left column's cell beside it) is for numbers per column, such as "2 of 3 booked". It is inside the row but not a part of its track: a press there selects nothing, a bar dropped there lands in the row.
+
+`onSelectRange` gets `{ from, to, days, row, rowIndex, via }`: whole columns, inclusive, in the row where the drag started, and whether it was a `"click"` (or a tap) or a `"drag"`. Bars with a click of their own keep it.
+
+`onMoveBar` gets `{ bar, barIndex, row, rowIndex, toRow, toRowIndex, from, to, shiftDays }`. A bar moves by whole days at every `unit` and keeps its length. The chart never changes `rows`: update them in the callback (before saving, not after), or the bar is back where it was. `bar.movable: false` pins one bar, `disabled` ones never move. Bars of a row with the same `bar.group` are drawn moving together, but the callback comes once, for the grabbed one: shift the others by `shiftDays`.
 
 For both: Esc cancels, the chart scrolls at its edges, and only a mouse drags (a finger scrolls the chart, its tap still selects). There is no keyboard equivalent, so keep a button or a form for the same thing.
 

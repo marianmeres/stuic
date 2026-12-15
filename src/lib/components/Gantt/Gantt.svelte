@@ -19,6 +19,9 @@
 	/** Where a bar's own label is drawn. */
 	export type GanttBarLabels = "inside" | "after" | "none";
 
+	/** How the bars of one row that share a day are drawn. */
+	export type GanttOverlap = "line" | "stack";
+
 	/** One bar (or milestone) on a row's track. */
 	export interface GanttBar {
 		/** Stable key — falls back to the index, which is fine for a static list. */
@@ -45,13 +48,19 @@
 		disabled?: boolean;
 		/** `false` pins this one bar while `onMoveBar` makes the rest movable */
 		movable?: boolean;
+		/**
+		 * Bars of a row with the same `group` belong together: dragging one shows all of them
+		 * moving, also those that cannot be grabbed themselves (`disabled`, `movable: false`).
+		 * `onMoveBar` still fires once, for the grabbed one.
+		 */
+		group?: string;
 		/** Additional classes for this bar */
 		class?: string;
 		/** Anything of yours — handed back by `onSelect` */
 		data?: unknown;
 	}
 
-	/** One lane of the chart: a label on the left, any number of bars on its track. */
+	/** One row of the chart: a label on the left, any number of bars on its track. */
 	export interface GanttRow {
 		/** Stable key — falls back to the index */
 		id?: string;
@@ -59,7 +68,7 @@
 		label?: THC;
 		/** Secondary line under the label */
 		description?: THC;
-		/** The row's bars — one for a classic task, several for a resource lane */
+		/** The row's bars — one for a classic task, several for a resource */
 		bars: GanttBar[];
 		/** Renders the row label as a link */
 		href?: string;
@@ -90,6 +99,8 @@
 		/** The row the press was on */
 		row: GanttRow;
 		rowIndex: number;
+		/** What made it: a press that did not move (a tap included), or a mouse drag */
+		via: "click" | "drag";
 	}
 
 	/** What `onMoveBar` receives: where the bar was, and where it was dropped. */
@@ -112,7 +123,7 @@
 	}
 
 	export interface Props extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
-		/** The lanes, in display order (sort them yourself) */
+		/** The rows, in display order (sort them yourself) */
 		rows: GanttRow[];
 		/**
 		 * Window start, inclusive. Default: the earliest date in `rows` (`""` counts
@@ -145,6 +156,12 @@
 		labels?: boolean;
 		/** Where a bar's own `label` is drawn */
 		barLabels?: GanttBarLabels;
+		/**
+		 * Bars of one row that share a day: all on one `"line"`, the later over the earlier
+		 * (default), or each on a lane of its own (`"stack"`), with the row as tall as its
+		 * lanes need. An `inset` bar stays on the lane of the bar it lies inside.
+		 */
+		overlap?: GanttOverlap;
 		/** Fires on a bar click (and Enter/Space) — also what makes bars focusable */
 		onSelect?: (detail: GanttSelectDetail) => void;
 		/**
@@ -171,6 +188,14 @@
 		renderBar?: Snippet<[GanttSelectDetail]>;
 		/** Override the left column's cell */
 		renderRowLabel?: Snippet<[{ row: GanttRow; index: number }]>;
+		/**
+		 * Adds a strip of cells under every row's track, one per column of the axis: the
+		 * row's load, say. It is a part of the row and not of the track: a press there
+		 * selects nothing, a bar dropped there is dropped in the row.
+		 */
+		renderRowStrip?: Snippet<[{ row: GanttRow; rowIndex: number; column: GanttColumn }]>;
+		/** With `renderRowStrip`: the left column's cell beside the strip */
+		renderRowStripLabel?: Snippet<[{ row: GanttRow; rowIndex: number }]>;
 		/** The header's top-left cell (above the labels) */
 		renderCorner?: Snippet<[{ axis: GanttAxis }]>;
 		/** Shown in place of the rows when `rows` is empty (the axis still renders) */
@@ -217,6 +242,7 @@
 		orderedRange,
 	} from "../Calendar/iso-date.js";
 	import {
+		assignLanes,
 		boundsOf,
 		buildGanttAxis,
 		clampShift,
@@ -241,6 +267,7 @@
 		unitWidth,
 		labels,
 		barLabels = "inside",
+		overlap = "line",
 		onSelect,
 		onSelectRange,
 		onMoveBar,
@@ -250,6 +277,8 @@
 		formatBarAria,
 		renderBar,
 		renderRowLabel,
+		renderRowStrip,
+		renderRowStripLabel,
 		renderCorner,
 		empty,
 		invalid,
@@ -331,35 +360,58 @@
 
 	interface PlacedBar extends GanttSelectDetail {
 		key: string | number;
+		/** 0-based, with `overlap="stack"` only */
+		lane?: number;
+	}
+
+	// Off-window (or undatable) bars are dropped rather than pinned to an edge, where a
+	// hairline reads as "starts today".
+	function placeBar(
+		bar: GanttBar,
+		barIndex: number,
+		row: GanttRow,
+		rowIndex: number,
+		axis: GanttAxis
+	): PlacedBar | null {
+		const point = bar.milestone ? placePoint(bar.from, axis) : null;
+		const placement = bar.milestone
+			? null
+			: placeRange(bar.from, bar.to ?? bar.from, axis);
+		if (point === null && placement === null) return null;
+		return { bar, row, rowIndex, barIndex, placement, point, key: bar.id ?? barIndex };
+	}
+
+	/**
+	 * Gives every bar without a lane one, next to those that have theirs. By the bars' own
+	 * dates and not by what is in view of them, so two that are cut off by the same edge of
+	 * the window stay in order.
+	 */
+	function setLanes(bars: PlacedBar[], limit?: number) {
+		const lanes = assignLanes(
+			bars.map(({ bar, lane }) => {
+				const [from, to] = barDates(bar)!;
+				const { inset, milestone, group } = bar;
+				return { from, to, inset, milestone, group, lane };
+			}),
+			limit
+		);
+		bars.forEach((d, i) => (d.lane = lanes[i]));
 	}
 
 	let placed = $derived.by(() => {
 		const ax = axis;
 		if (!ax) return [];
-		return rows.map((row, rowIndex) => ({
-			row,
-			rowIndex,
-			key: row.id ?? rowIndex,
-			bars: (row.bars ?? []).reduce<PlacedBar[]>((acc, bar, barIndex) => {
-				const point = bar.milestone ? placePoint(bar.from, ax) : null;
-				const placement = bar.milestone
-					? null
-					: placeRange(bar.from, bar.to ?? bar.from, ax);
-				// Off-window (or undatable) bars are dropped rather than pinned to an
-				// edge, where a hairline reads as "starts today".
-				if (point === null && placement === null) return acc;
-				acc.push({
-					bar,
-					row,
-					rowIndex,
-					barIndex,
-					placement,
-					point,
-					key: bar.id ?? barIndex,
-				});
-				return acc;
-			}, []),
-		}));
+		return rows.map((row, rowIndex) => {
+			const bars = (row.bars ?? [])
+				.map((bar, barIndex) => placeBar(bar, barIndex, row, rowIndex, ax))
+				.filter((d) => d !== null);
+			let lanes: number | undefined;
+			if (overlap === "stack") {
+				setLanes(bars);
+				lanes = Math.max(0, ...bars.map((d) => d.lane!)) + 1;
+			}
+			return { row, rowIndex, key: row.id ?? rowIndex, bars, lanes };
+		});
 	});
 
 	// 4 decimals is sub-pixel at any realistic track width; the unary + drops the
@@ -430,24 +482,31 @@
 		const line = lineOf(drag.rowKey);
 		if (!line) return null;
 		const { row, rowIndex } = line;
-		return { ...columnRange(drag.anchor, drag.head, axis), row, rowIndex };
+		const columns = columnRange(drag.anchor, drag.head, axis);
+		return { ...columns, row, rowIndex, via: "drag" as const };
 	});
 	let rangePlacement = $derived(
 		range && axis ? placeRange(range.from, range.to, axis) : null
 	);
 
-	/** The bar being moved: what the release reports, and the ghost that is drawn. */
+	/**
+	 * The bar being moved: what the release reports, and what is drawn, a ghost for it and
+	 * for every bar of its `group`.
+	 */
 	let move = $derived.by(() => {
 		if (drag?.kind !== "move" || !axis) return null;
+		const ax = axis;
 		const { barKey, shiftDays } = drag;
 		const line = lineOf(drag.rowKey);
 		const toLine = lineOf(drag.toRowKey);
-		const source = line?.bars.find((b) => b.key === barKey);
-		if (!source || !toLine) return null;
+		const grabbed = line?.bars.find((b) => b.key === barKey);
+		if (!line || !grabbed || !toLine) return null;
 
-		const { bar, barIndex, row, rowIndex } = source;
+		const { bar, barIndex, row, rowIndex } = grabbed;
 		const { row: toRow, rowIndex: toRowIndex } = toLine;
-		const [from, to] = barDates(bar).map((iso) => addDaysIso(iso, shiftDays));
+		const shifted = (b: GanttBar) =>
+			barDates(b)?.map((iso) => addDaysIso(iso, shiftDays)) ?? [];
+		const [from, to] = shifted(bar);
 		const detail: GanttMoveBarDetail = {
 			bar,
 			barIndex,
@@ -459,24 +518,45 @@
 			to,
 			shiftDays,
 		};
-		const ghost: PlacedBar = {
-			...source,
-			bar: { ...bar, from, to },
-			row: toRow,
-			rowIndex: toRowIndex,
-			placement: bar.milestone ? null : placeRange(from, to, axis),
-			point: bar.milestone ? placePoint(from, axis) : null,
-		};
-		return { source, detail, ghost };
+
+		const moves = (b: GanttBar, i: number) =>
+			i === barIndex || (!!bar.group && b.group === bar.group);
+		// From `row.bars` and not from what is drawn: one of the group may be outside the
+		// window now and come into it with the move (or the other way around).
+		const ghosts = row.bars
+			.map((b, i) => {
+				if (!moves(b, i)) return null;
+				const [from, to] = shifted(b);
+				return placeBar({ ...b, from, to }, i, toRow, toRowIndex, ax);
+			})
+			.filter((d) => d !== null);
+
+		if (toLine.lanes) {
+			// The other bars of the row keep their lanes, and the row its height: one that
+			// grew under the pointer would push the rows below it around.
+			const all =
+				toLine === line
+					? [...line.bars.filter((d) => !moves(d.bar, d.barIndex)), ...ghosts].sort(
+							(a, b) => a.barIndex - b.barIndex
+						)
+					: [...toLine.bars, ...ghosts];
+			setLanes(all, toLine.lanes);
+		}
+		// Drawn in this order, at one z-index: the inset ones go over the bars around them
+		ghosts.sort((a, b) => Number(!!a.bar.inset) - Number(!!b.bar.inset));
+
+		const sources = line.bars.filter((d) => moves(d.bar, d.barIndex));
+		return { sources, detail, ghosts };
 	});
 
-	let dragRowIndex = $derived(range?.rowIndex ?? move?.ghost.rowIndex);
+	let dragRowIndex = $derived(range?.rowIndex ?? move?.detail.toRowIndex);
 	let dragDates = $derived(range ?? move?.detail);
 
-	/** First and last day of a bar that is on the chart, so its dates do parse. */
-	function barDates(bar: GanttBar): [IsoDate, IsoDate] {
-		const a = normalizeIsoDate(bar.from)!;
-		return orderedRange(a, bar.milestone ? a : normalizeIsoDate(bar.to ?? bar.from)!);
+	/** First and last day of a bar. `null` when they do not parse: it is not on the chart. */
+	function barDates(bar: GanttBar): [IsoDate, IsoDate] | null {
+		const a = normalizeIsoDate(bar.from);
+		const b = bar.milestone ? a : normalizeIsoDate(bar.to ?? bar.from);
+		return a && b ? orderedRange(a, b) : null;
 	}
 
 	const isMovable = (bar: GanttBar) =>
@@ -563,7 +643,8 @@
 				if (!line || !axis) return;
 				const column = columnAt(e.clientX);
 				const { row, rowIndex } = line;
-				onSelectRange?.({ ...columnRange(column, column, axis), row, rowIndex });
+				const columns = columnRange(column, column, axis);
+				onSelectRange?.({ ...columns, row, rowIndex, via: "click" });
 			});
 
 			return () => {
@@ -578,7 +659,7 @@
 		if (!isDragPress(e) || !axis || !viewportEl) return;
 		const track = (e.currentTarget as HTMLElement).parentElement!;
 		const barKey = d.key;
-		const [from, to] = barDates(d.bar);
+		const [from, to] = barDates(d.bar)!;
 		const dayAt = (x: number) => fractionToDay(trackFraction(x, track), axis!);
 		const grabbed = dayAt(e.clientX);
 
@@ -639,6 +720,8 @@
 	data-fit={unitWidth === "fit" ? "" : undefined}
 	data-labels={showLabels ? "" : undefined}
 	data-bar-labels={barLabels}
+	data-overlap={overlap === "stack" ? "stack" : undefined}
+	data-row-strip={renderRowStrip ? "" : undefined}
 	data-invalid={problem?.reason}
 	data-select-range={onSelectRange ? "" : undefined}
 	data-dragging={range ? "range" : move ? "move" : undefined}
@@ -755,7 +838,11 @@
 									{/if}
 								</div>
 							{/if}
-							<div class={_classTrack} {@attach onSelectRange && selectable(line.key)}>
+							<div
+								class={_classTrack}
+								style:--_gantt-lanes={line.lanes}
+								{@attach onSelectRange && selectable(line.key)}
+							>
 								{#each line.bars as d (d.key)}
 									{@const tag = barTag(d.bar)}
 									<svelte:element
@@ -772,9 +859,11 @@
 										data-inset={d.bar.inset ? "" : undefined}
 										data-disabled={d.bar.disabled ? "" : undefined}
 										data-movable={isMovable(d.bar) ? "" : undefined}
-										data-moving={move?.source === d ? "" : undefined}
+										data-lane={d.lane}
+										data-moving={move?.sources.includes(d) ? "" : undefined}
 										data-clipped-start={d.placement?.clippedStart ? "" : undefined}
 										data-clipped-end={d.placement?.clippedEnd ? "" : undefined}
+										style:--_gantt-lane={d.lane}
 										style:left={pct(d.point ?? d.placement!.start)}
 										style:width={d.placement
 											? pct(d.placement.end - d.placement.start)
@@ -796,25 +885,56 @@
 										aria-hidden="true"
 									></div>
 								{:else if target && move}
-									{@const { ghost } = move}
-									<span
-										class={barClass(ghost.bar)}
-										style:left={pct(ghost.point ?? ghost.placement!.start)}
-										style:width={ghost.placement
-											? pct(ghost.placement.end - ghost.placement.start)
-											: undefined}
-										data-kind={ghost.bar.milestone ? "milestone" : "bar"}
-										data-intent={ghost.bar.intent}
-										data-inset={ghost.bar.inset ? "" : undefined}
-										data-clipped-start={ghost.placement?.clippedStart ? "" : undefined}
-										data-clipped-end={ghost.placement?.clippedEnd ? "" : undefined}
-										data-ghost
-										aria-hidden="true"
-									>
-										{@render barBody(ghost)}
-									</span>
+									{#each move.ghosts as ghost (ghost.key)}
+										<span
+											class={barClass(ghost.bar)}
+											style:--_gantt-lane={ghost.lane}
+											style:left={pct(ghost.point ?? ghost.placement!.start)}
+											style:width={ghost.placement
+												? pct(ghost.placement.end - ghost.placement.start)
+												: undefined}
+											data-kind={ghost.bar.milestone ? "milestone" : "bar"}
+											data-intent={ghost.bar.intent}
+											data-inset={ghost.bar.inset ? "" : undefined}
+											data-disabled={ghost.bar.disabled ? "" : undefined}
+											data-clipped-start={ghost.placement?.clippedStart ? "" : undefined}
+											data-clipped-end={ghost.placement?.clippedEnd ? "" : undefined}
+											data-lane={ghost.lane}
+											data-ghost
+											aria-hidden="true"
+										>
+											{@render barBody(ghost)}
+										</span>
+									{/each}
 								{/if}
 							</div>
+							{#if renderRowStrip}
+								{#if showLabels}
+									<!-- also with nothing in it: it covers the cells that scroll under it -->
+									<div class={unstyled ? undefined : "stuic-gantt-strip-label"}>
+										{@render renderRowStripLabel?.({
+											row: line.row,
+											rowIndex: line.rowIndex,
+										})}
+									</div>
+								{/if}
+								<div class={unstyled ? undefined : "stuic-gantt-strip"} data-strip>
+									{#each axis.columns as column (column.date)}
+										<div
+											class={unstyled ? undefined : "stuic-gantt-strip-cell"}
+											data-date={column.date}
+											data-weekend={column.isWeekend ? "" : undefined}
+											data-today={column.isToday ? "" : undefined}
+										>
+											{@render renderRowStrip({
+												row: line.row,
+												rowIndex: line.rowIndex,
+												column,
+											})}
+										</div>
+									{/each}
+								</div>
+							{/if}
 						</div>
 					{:else}
 						{#if empty}

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+	assignLanes,
 	boundsOf,
 	buildGanttAxis,
 	clampShift,
@@ -12,6 +13,7 @@ import {
 	placePoint,
 	placeRange,
 	GANTT_MAX_COLUMNS,
+	type GanttLaneItem,
 } from "./gantt-geometry.js";
 
 // A fixed locale everywhere: these assert the shape of the axis, not ICU's
@@ -445,5 +447,93 @@ describe("isoWeekNumber", () => {
 		expect(isoWeekNumber("2021-01-01")).toBe(53); // Friday → last week of 2020
 		expect(isoWeekNumber("2026-09-02")).toBe(36);
 		expect(isoWeekNumber("2024-12-30")).toBe(1); // Monday → week 1 of 2025
+	});
+});
+
+describe("assignLanes", () => {
+	/** `"3-5"` = the 3rd to the 5th of September. */
+	const item = (days: string, more: Partial<GanttLaneItem> = {}): GanttLaneItem => {
+		const [from, to] = days.split("-").map((d) => `2026-09-${d.padStart(2, "0")}`);
+		return { from, to: to ?? from, ...more };
+	};
+	const inset = { inset: true };
+
+	test("items that share a day are apart, the ones that only touch are not", () => {
+		expect(assignLanes([])).toEqual([]);
+		expect(assignLanes([item("1-5"), item("5-8")])).toEqual([0, 1]);
+		expect(assignLanes([item("1-5"), item("6-8")])).toEqual([0, 0]);
+		// the first lane that is free again is used again
+		expect(assignLanes([item("1-9"), item("2-3"), item("3-5"), item("4-6")])).toEqual([
+			0, 1, 2, 1,
+		]);
+	});
+
+	test("by start, then the longer first, whatever the order given", () => {
+		expect(assignLanes([item("3-4"), item("1-5")])).toEqual([1, 0]);
+		expect(assignLanes([item("1-2"), item("1-5")])).toEqual([1, 0]);
+		// nothing to choose by: the order given
+		expect(assignLanes([item("1-5"), item("1-5")])).toEqual([0, 1]);
+	});
+
+	test("an inset item goes with the one it lies inside", () => {
+		expect(assignLanes([item("1-9"), item("2-6"), item("3-4", inset)])).toEqual([
+			0, 1, 1,
+		]);
+		// given before it, and the same days: still inside
+		expect(assignLanes([item("2-6", inset), item("1-3"), item("2-6")])).toEqual([
+			1, 0, 1,
+		]);
+		// it takes no room there either
+		expect(assignLanes([item("1-9"), item("2-6", inset), item("4-9", inset)])).toEqual([
+			0, 0, 0,
+		]);
+	});
+
+	test("an inset item with nothing around it is an item like any other", () => {
+		expect(assignLanes([item("1-4"), item("3-6", inset)])).toEqual([0, 1]);
+		expect(assignLanes([item("3-6", inset), item("3-6", inset)])).toEqual([0, 1]);
+		expect(assignLanes([item("3", { milestone: true }), item("3", inset)])).toEqual([
+			0, 1,
+		]);
+	});
+
+	test("two items over the same days: each inset stays with its own", () => {
+		// told apart by the order, the usual one being the outer item first
+		expect(
+			assignLanes([item("2-6"), item("3-5", inset), item("2-6"), item("3-5", inset)])
+		).toEqual([0, 0, 1, 1]);
+		// and by the group in any order
+		const [a, b] = [{ group: "a" }, { group: "b" }];
+		expect(
+			assignLanes([
+				item("2-6", a),
+				item("2-6", b),
+				item("3-5", { ...inset, ...a }),
+				item("3-5", { ...inset, ...b }),
+			])
+		).toEqual([0, 1, 0, 1]);
+		// its own also before a nearer one that has no group
+		expect(
+			assignLanes([item("2-6", a), item("1-9"), item("3-5", { ...inset, ...a })])
+		).toEqual([1, 0, 1]);
+		// sticking out of its own, it does not go to a stranger
+		expect(
+			assignLanes([item("1-9", b), item("2-4", a), item("3-6", { ...inset, ...a })])
+		).toEqual([0, 1, 2]);
+	});
+
+	test("lanes already given are kept, and the rest fit in between", () => {
+		const row = [item("1-5", { lane: 1 }), item("7-9", { lane: 0 })];
+		expect(assignLanes([...row, item("2-4")])).toEqual([1, 0, 0]);
+		expect(assignLanes([...row, item("4-8")])).toEqual([1, 0, 2]);
+		// also next to an item that comes later
+		expect(assignLanes([item("8-9", { lane: 0 }), item("1-8")])).toEqual([0, 1]);
+	});
+
+	test("with no lane free under the limit it is the last one", () => {
+		const row = [item("1-9", { lane: 0 }), item("1-4", { lane: 1 })];
+		expect(assignLanes([...row, item("3-6")], 2)).toEqual([0, 1, 1]);
+		expect(assignLanes([...row, item("5-6")], 2)).toEqual([0, 1, 1]);
+		expect(assignLanes([item("1-9", { lane: 0 }), item("3-6")], 1)).toEqual([0, 0]);
 	});
 });

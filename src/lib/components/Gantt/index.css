@@ -62,6 +62,17 @@
 	--stuic-gantt-bar-opacity-disabled: 0.45;
 	--stuic-gantt-milestone-size: 0.875rem;
 
+	/* Stacked lanes — overlap="stack" */
+	--stuic-gantt-lane-gap: 0.25rem;
+	/* `--stuic-gantt-lane-padding` (above a row's first lane and under its last) is
+	   deliberately NOT declared: it defaults to what centers one bar in the minimum row
+	   height, so stacking makes no row taller that has a single lane. */
+
+	/* The strip under a row — renderRowStrip */
+	--stuic-gantt-strip-height: 1.5rem;        /* a minimum */
+	--stuic-gantt-strip-font-size: var(--text-sm);
+	--stuic-gantt-strip-text: var(--stuic-color-muted-foreground);
+
 	/* Dragging — a bar being moved, a range being selected, the dates at the pointer */
 	--stuic-gantt-bar-opacity-moving: 0.35;
 	--stuic-gantt-bar-shadow-moving: 0 2px 8px rgb(0 0 0 / 0.35);
@@ -334,7 +345,8 @@
 		overflow: hidden;
 	}
 
-	.stuic-gantt-row:last-child .stuic-gantt-row-label {
+	.stuic-gantt-row:last-child .stuic-gantt-row-label,
+	.stuic-gantt-row:last-child .stuic-gantt-strip-label {
 		border-bottom-color: transparent;
 	}
 
@@ -470,6 +482,134 @@
 		padding-inline: 0;
 		overflow: visible;
 		color: var(--stuic-gantt-label-text);
+	}
+
+	/* ============================================================================
+	   STACKED LANES — `overlap="stack"`
+	   The bars stay centered on a line, as always, only now it is their lane's. So the
+	   thinner inset bars and the milestones need nothing of their own here.
+	   ============================================================================ */
+
+	/* On the row, and not on the root or the bar: an override set for one row reaches both
+	   of its cells, and one set on a bar does not move it off its lane. */
+	.stuic-gantt[data-overlap="stack"] .stuic-gantt-row {
+		--_lane-padding: var(
+			--stuic-gantt-lane-padding,
+			max(0px, (var(--stuic-gantt-row-height) - var(--stuic-gantt-bar-height)) / 2)
+		);
+		--_lane-pitch: calc(var(--stuic-gantt-bar-height) + var(--stuic-gantt-lane-gap));
+		/* the middle of the first lane */
+		--_lane-first: calc(var(--_lane-padding) + var(--stuic-gantt-bar-height) / 2);
+	}
+
+	.stuic-gantt[data-overlap="stack"] .stuic-gantt-track {
+		min-height: calc(
+			2 * var(--_lane-padding) + var(--_gantt-lanes) * var(--_lane-pitch) -
+				var(--stuic-gantt-lane-gap)
+		);
+	}
+
+	.stuic-gantt[data-overlap="stack"] .stuic-gantt-bar {
+		top: calc(var(--_lane-first) + var(--_gantt-lane) * var(--_lane-pitch));
+	}
+
+	/* The label goes to the top, its first line in line with the first lane. That takes a
+	   top padding of its own; the label padding token still sets the other three sides. */
+	.stuic-gantt[data-overlap="stack"] .stuic-gantt-row-label {
+		justify-content: flex-start;
+		padding-top: max(0px, var(--_lane-first) - 0.5lh);
+	}
+
+	/* ============================================================================
+	   ROW STRIP — `renderRowStrip`: one cell per column, under the row's track
+	   Inside the row, so the two share the hover and the drop. The row becomes a grid of
+	   two lines: label and track, the strip's label and the strip.
+	   ============================================================================ */
+
+	.stuic-gantt[data-row-strip] .stuic-gantt-row {
+		display: grid;
+		grid-template-columns: var(--_label-w) minmax(0, 1fr);
+		grid-template-rows: minmax(var(--stuic-gantt-row-height), auto) auto;
+	}
+
+	/* the row's separator is under the strip now, and so is the label's share of it */
+	.stuic-gantt[data-row-strip] .stuic-gantt-row-label {
+		grid-area: 1 / 1;
+		margin-bottom: 0;
+		border-bottom: 0;
+	}
+
+	.stuic-gantt[data-row-strip] .stuic-gantt-track {
+		grid-area: 1 / 2;
+	}
+
+	.stuic-gantt-strip {
+		grid-area: 2 / 2;
+		display: flex;
+		min-width: 0;
+		min-height: var(--stuic-gantt-strip-height);
+		font-size: var(--stuic-gantt-strip-font-size);
+		color: var(--stuic-gantt-strip-text);
+	}
+
+	/* The same widths as the header's unit cells. Positioned for what is put in: a fill of
+	   the whole cell, or visually hidden text, which is absolute too. */
+	.stuic-gantt-strip-cell {
+		position: relative;
+		flex: 1 0 var(--stuic-gantt-unit-width);
+		min-width: 0;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		overflow: hidden;
+	}
+
+	.stuic-gantt[data-fit] .stuic-gantt-strip-cell {
+		flex: 1 1 0;
+	}
+
+	/* The today line runs down the middle of its column, right through what a cell says.
+	   So a cell that says something covers it, and leaves the gridlines at its sides. */
+	.stuic-gantt-strip-cell[data-today]:not(:empty) {
+		--_cover: var(--stuic-gantt-bg);
+		--_tint: transparent; /* the row's hover color, over the cover like everywhere else */
+		background: no-repeat center /
+			calc(100% - 2 * var(--stuic-gantt-border-width, var(--stuic-border-width))) 100%;
+		background-image:
+			linear-gradient(var(--_tint), var(--_tint)),
+			linear-gradient(var(--_cover), var(--_cover));
+	}
+
+	.stuic-gantt-row:is(:hover, [data-drag-target])
+		.stuic-gantt-strip-cell[data-today]:not(:empty) {
+		--_tint: var(--stuic-gantt-row-bg-hover);
+	}
+
+	.stuic-gantt-strip-cell[data-today][data-weekend]:not(:empty) {
+		--_cover: var(--stuic-gantt-weekend-bg);
+	}
+
+	/* the left column's second cell: like the first, which explains the bottom border */
+	.stuic-gantt-strip-label {
+		grid-area: 2 / 1;
+		box-sizing: border-box;
+		position: sticky;
+		left: 0;
+		z-index: 2;
+		display: flex;
+		align-items: center;
+		padding: var(--stuic-gantt-label-padding);
+		padding-block: 0;
+		font-size: var(--stuic-gantt-strip-font-size);
+		color: var(--stuic-gantt-strip-text);
+		background: var(--stuic-gantt-label-bg, var(--stuic-gantt-header-bg));
+		border-right: var(--stuic-gantt-border-width, var(--stuic-border-width)) solid
+			var(--stuic-gantt-border-color);
+		margin-bottom: calc(-1 * var(--stuic-gantt-border-width, var(--stuic-border-width)));
+		border-bottom: var(--stuic-gantt-border-width, var(--stuic-border-width)) solid
+			var(--stuic-gantt-border-color);
+		overflow: hidden;
 	}
 
 	/* ============================================================================

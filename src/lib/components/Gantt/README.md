@@ -1,9 +1,10 @@
 # Gantt
 
-Horizontal schedule chart: a shared time axis across the top, one lane per row,
-and bars for the ranges each lane occupies. The classic project plan (task per
-row, progress, milestones), but the same component also draws resource lanes —
-a row can hold any number of bars.
+Horizontal schedule chart: a shared time axis across the top, a row per task or
+resource, and bars for the ranges it occupies. The classic project plan (task per
+row, progress, milestones), but the same component also draws resources (people,
+trucks, rooms): a row can hold any number of bars,
+[stacked in lanes](#stacked-bars) where they overlap.
 
 Everything is **whole-day and inclusive at both ends**: `from: "2026-09-01",
 to: "2026-09-03"` is three days, and no timezone can shift a bar by one. Columns
@@ -19,7 +20,7 @@ bars and there are no dependency arrows. For a vertical event list (activity fee
 
 | Prop             | Type                                   | Default    | Description                                                           |
 | ---------------- | -------------------------------------- | ---------- | --------------------------------------------------------------------- |
-| `rows`           | `GanttRow[]`                           | required   | The lanes, in display order (sort them yourself)                      |
+| `rows`           | `GanttRow[]`                           | required   | The rows, in display order (sort them yourself)                       |
 | `from`           | `string \| Date`                       | -          | Window start, inclusive. Default: the earliest date in `rows`         |
 | `to`             | `string \| Date`                       | -          | Window end, inclusive. Default: the latest date in `rows`             |
 | `unit`           | `"day" \| "week" \| "month"`           | `"day"`    | Column granularity; `week`/`month` snap the window out to whole units |
@@ -29,6 +30,7 @@ bars and there are no dependency arrows. For a vertical event list (activity fee
 | `unitWidth`      | `number \| "fit"`                      | token      | **Minimum** column width in px (the zoom); `"fit"` drops the minimum  |
 | `labels`         | `boolean`                              | auto       | Show the left label column; defaults to on when any row has a `label` |
 | `barLabels`      | `"inside" \| "after" \| "none"`        | `"inside"` | Where a bar's own `label` is drawn                                    |
+| `overlap`        | `"line" \| "stack"`                    | `"line"`   | Bars that share a day: one line, or [stacked](#stacked-bars)          |
 | `onSelect`       | `(detail: GanttSelectDetail) => void`  | -          | Bar click / Enter / Space — also what makes bars focusable buttons    |
 | `onSelectRange`  | `(d: GanttSelectRangeDetail) => void`  | -          | Click or mouse drag on a track — see [below](#selecting-a-range)      |
 | `onMoveBar`      | `(detail: GanttMoveBarDetail) => void` | -          | A bar was dropped in a new place — see [Moving bars](#moving-bars)    |
@@ -55,14 +57,14 @@ default: the chart says the window is invalid, see
 
 ### `GanttRow`
 
-| Field         | Type         | Description                                                   |
-| ------------- | ------------ | ------------------------------------------------------------- |
-| `bars`        | `GanttBar[]` | The row's ranges — one for a classic task, several for a lane |
-| `id`          | `string`     | Stable key (falls back to the index)                          |
-| `label`       | `THC`        | The left column's primary line                                |
-| `description` | `THC`        | Secondary line under the label                                |
-| `href`        | `string`     | Renders the row label as a link                               |
-| `data`        | `unknown`    | Anything of yours — handed back by `onSelect`                 |
+| Field         | Type         | Description                                               |
+| ------------- | ------------ | --------------------------------------------------------- |
+| `bars`        | `GanttBar[]` | The row's ranges — one for a task, several for a resource |
+| `id`          | `string`     | Stable key (falls back to the index)                      |
+| `label`       | `THC`        | The left column's primary line                            |
+| `description` | `THC`        | Secondary line under the label                            |
+| `href`        | `string`     | Renders the row label as a link                           |
+| `data`        | `unknown`    | Anything of yours — handed back by `onSelect`             |
 
 ### `GanttBar`
 
@@ -79,6 +81,7 @@ default: the chart says the window is invalid, see
 | `title`     | `string`         | Native tooltip — the cheap way to show what a bar has no room for            |
 | `disabled`  | `boolean`        | Not clickable, not movable, dimmed                                           |
 | `movable`   | `boolean`        | `false` pins this bar while `onMoveBar` makes the rest movable               |
+| `group`     | `string`         | Bars of the row with the same `group` are dragged together                   |
 | `id`        | `string`         | Stable key (falls back to the index)                                         |
 | `class`     | `string`         | Additional classes for this bar                                              |
 | `data`      | `unknown`        | Anything of yours — handed back by `onSelect`                                |
@@ -90,13 +93,15 @@ flagged with `data-clipped-start` / `data-clipped-end` (squared-off corners).
 
 ## Snippet Props
 
-| Snippet          | Argument            | Description                                                             |
-| ---------------- | ------------------- | ----------------------------------------------------------------------- |
-| `renderBar`      | `GanttSelectDetail` | Override the whole bar body (progress, label)                           |
-| `renderRowLabel` | `{ row, index }`    | Override the left column's cell                                         |
-| `renderCorner`   | `{ axis }`          | The header's top-left cell, above the labels                            |
-| `empty`          | –                   | Shown instead of the rows when `rows` is empty (the axis still renders) |
-| `invalid`        | `GanttAxisProblem`  | Shown instead of the header and rows when the window cannot be drawn    |
+| Snippet               | Argument                    | Description                                                             |
+| --------------------- | --------------------------- | ----------------------------------------------------------------------- |
+| `renderBar`           | `GanttSelectDetail`         | Override the whole bar body (progress, label)                           |
+| `renderRowLabel`      | `{ row, index }`            | Override the left column's cell                                         |
+| `renderRowStrip`      | `{ row, rowIndex, column }` | [A strip](#a-strip-under-the-row) under the row, a cell per column      |
+| `renderRowStripLabel` | `{ row, rowIndex }`         | The left column's cell beside that strip                                |
+| `renderCorner`        | `{ axis }`                  | The header's top-left cell, above the labels                            |
+| `empty`               | –                           | Shown instead of the rows when `rows` is empty (the axis still renders) |
+| `invalid`             | `GanttAxisProblem`          | Shown instead of the header and rows when the window cannot be drawn    |
 
 `GanttSelectDetail` is `{ bar, row, rowIndex, barIndex, placement, point }` —
 `placement` is `{ start, end, clippedStart, clippedEnd, days }` in 0..1 track
@@ -148,7 +153,7 @@ of the two is set.
 <Gantt {rows} onSelect={(d) => console.log(d.row.label, d.bar.from)} />
 ```
 
-### Resource lanes (several bars per row)
+### Resources (several bars per row)
 
 `inset` draws a thinner bar on top of a wider one — the wide bar is the whole
 occupancy, the thin one the part that matters.
@@ -180,6 +185,57 @@ occupancy, the thin one the part that matters.
 />
 ```
 
+### Stacked bars
+
+By default all bars of a row are on one line, so of two bookings over the same days the
+later one covers the earlier. `overlap="stack"` puts bars that share a day on lanes of
+their own and makes the row as tall as its lanes need.
+
+```svelte
+<Gantt {rows} overlap="stack" />
+```
+
+- The first free lane wins, in order of the start (the longer bar first on a tie). Two bars
+  that only touch, one to the 10th and the next from the 11th, share a lane.
+- An `inset` bar takes no lane, it stays on the one of the bar it lies inside. When two bars
+  over the same days both lie around it, the one with the same `group` wins, else the
+  nearest one before it in `bars`. With no bar around it, it gets a lane like any other.
+- A milestone is a bar of one day here. Add `inset` to keep one on the bar that it marks.
+- Lanes go by the bars' real dates, also where the window cuts them off. A bar outside the
+  window takes none, so the lanes close up when it leaves.
+- A row with a single lane stays at the minimum height. The left column's label moves to
+  the top, level with the first lane.
+- Every bar has its lane in `data-lane` (`"0"`, `"1"`, …).
+
+### A strip under the row
+
+`renderRowStrip` adds one cell per column of the axis under every row's track: how full the
+day is, a price, a temperature. What it says is yours, the chart has no idea of capacity.
+
+```svelte
+<Gantt {rows} overlap="stack">
+	{#snippet renderRowStrip({ row, column })}
+		{@const booked = bookedOn(row, column.date)}
+		{#if booked}
+			<span class:over={booked > capacityOf(row)}>
+				{booked}<span class="sr-only">{" "}booked on {column.date}</span>
+			</span>
+		{/if}
+	{/snippet}
+	{#snippet renderRowStripLabel({ row })}of {capacityOf(row)}{/snippet}
+</Gantt>
+```
+
+- `column` is a `GanttColumn`: `date` is its first day and `days` how many it covers, so with
+  `unit="week"` or `"month"` a cell stands for all of them.
+- The strip is a part of its row (one hover, and a bar dropped on it lands in the row) but
+  not of its track: a press there selects nothing.
+- A cell centers what is in it. For a color over all of it, fill it with an absolutely
+  positioned element (`class="absolute inset-0"`).
+- `renderRowStripLabel` needs the left column, and does not turn it on (see `labels`).
+- It is rows × columns cells, unlike the rest of the chart, which draws its grid once. Keep
+  that in mind for a year of days and a hundred rows.
+
 ### Selecting a range
 
 With `onSelectRange` the rows' tracks take clicks and mouse drags, and the callback gets
@@ -189,8 +245,11 @@ the dates: a click gives the column that was clicked, a drag every column it tou
 <Gantt {rows} onSelectRange={({ from, to, row }) => openBookingForm(row.id, from, to)} />
 ```
 
-`GanttSelectRangeDetail` is `{ from, to, days, row, rowIndex }`. `from` and `to` are
-`YYYY-MM-DD`, inclusive and always in order, whichever way the drag went.
+`GanttSelectRangeDetail` is `{ from, to, days, row, rowIndex, via }`. `from` and `to` are
+`YYYY-MM-DD`, inclusive and always in order, whichever way the drag went. `via` is
+`"click"` (a tap included) or `"drag"`: a drag inside one column has the same dates as a
+click there. Where the callback opens a form, `if (via === "click") return` keeps a click
+that just missed a bar from opening one, but then a finger has no way in.
 
 - The range belongs to the row where the drag **started**, however far up or down the
   pointer strays.
@@ -241,14 +300,19 @@ the bar and the row as they are in `rows`, the row it was dropped in, its new da
 - A bar moves by whole **days** at every `unit`, and keeps its length. The new dates show at
   the pointer, since a month column does not tell its days apart.
 - It stays in its row. `moveAcrossRows` lets it go to another one, which is right for
-  resource lanes (a job goes to another truck) and wrong for a plan whose rows are the tasks.
+  resources (a job goes to another truck) and wrong for a plan whose rows are the tasks.
 - `onSelect` and `href` work as before: they get the clicks, a drag is not one. Dropping a
   bar where it was reports nothing, and Esc cancels.
 - `disabled` bars do not move, and `movable: false` pins a single one.
 - One day of the bar always stays in the window, so it cannot be dropped out of sight.
-- Only the grabbed bar moves during the drag. Where several belong together (an `inset` one
-  and the bar around it), shift the others by `shiftDays` in the callback.
-- `renderBar` also draws the bar being dragged. It gets the new dates and the target row.
+- Bars of a row that belong together (an `inset` one and the bar around it) get the same
+  `group`. They are drawn moving together, whichever is grabbed, the ones that cannot be
+  grabbed themselves (`disabled`, `movable: false`) included. **The callback still comes
+  once**, for the grabbed bar: shift the others by `shiftDays` in it.
+- With `overlap="stack"` the bar being dragged is drawn on the first lane that is free on
+  those days in the row it is over. The other bars keep their lanes and the row its height
+  until the drop, so with no lane free it lies over the last one.
+- `renderBar` also draws the bars being dragged. It gets the new dates and the target row.
 
 As with ranges, this is for the mouse only: a finger scrolls the chart, so it cannot move a
 bar by accident, and there is no keyboard equivalent. Give people a form with the dates,
@@ -398,6 +462,9 @@ The built-in texts use none of the values; they are there for a catalog of your 
   localized date range — only plain-string labels can contribute, so give
   html/component labels a `title` or use `formatBarAria`.
 - The gridlines, weekend shading and the today line are `aria-hidden`.
+- The cells of a row strip are plain elements, read out one after another with nothing to
+  say which day they are for. Put that in the cell, see
+  [A strip under the row](#a-strip-under-the-row).
 - `onSelectRange` and `onMoveBar` are for pointers only. Offer the same thing as a button or
   a form, see [Selecting a range](#selecting-a-range) and [Moving bars](#moving-bars).
 
@@ -438,6 +505,11 @@ The built-in texts use none of the values; they are there for a catalog of your 
 | `--stuic-gantt-bar-progress-bg`       | bar color, darkened              | The `progress` fill               |
 | `--stuic-gantt-bar-opacity-disabled`  | `0.45`                           | Disabled bar                      |
 | `--stuic-gantt-milestone-size`        | `0.875rem`                       | Diamond size                      |
+| `--stuic-gantt-lane-gap`              | `0.25rem`                        | Between stacked lanes             |
+| `--stuic-gantt-lane-padding`          | not declared (see below)         | Room above and below the lanes    |
+| `--stuic-gantt-strip-height`          | `1.5rem`                         | Minimum height of a row's strip   |
+| `--stuic-gantt-strip-font-size`       | `--text-sm`                      | Strip text size, its label's too  |
+| `--stuic-gantt-strip-text`            | `--stuic-color-muted-foreground` | Strip text color, its label's too |
 | `--stuic-gantt-bar-opacity-moving`    | `0.35`                           | A bar's old place while it moves  |
 | `--stuic-gantt-bar-shadow-moving`     | a soft drop shadow               | The bar under the pointer         |
 | `--stuic-gantt-range-bg`              | translucent primary              | The range while it is dragged     |
@@ -469,6 +541,12 @@ weekend shading, so it runs unbroken from top to bottom. Set either token to bre
 />
 ```
 
+`--stuic-gantt-lane-padding` is not declared because its default is computed: half of what
+`--stuic-gantt-row-height` leaves around one bar, which keeps a row with a single lane at
+that height and its bar in the middle. Set it for rows packed more tightly. With stacking
+on, the left column's top padding is computed too, to put the label level with the first
+lane; `--stuic-gantt-label-padding` sets the other three sides.
+
 `--stuic-gantt-today-color` is an override hook too, because its two roles default
 differently: the line is a fill (`--stuic-color-destructive`), the header flag is text
 (`--stuic-color-surface-destructive-foreground`, which stays legible where the raw intent
@@ -481,6 +559,7 @@ Kept in `unstyled` mode too — they describe the data, not the styling.
 | Element           | Attributes                                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | root              | `data-unit`, `data-fit`, `data-labels`, `data-bar-labels`, `data-invalid` (the reason, while undrawable)                                               |
+| root, opted in    | `data-overlap` (`"stack"` only), `data-row-strip` (`renderRowStrip` is set)                                                                            |
 | header group cell | `data-group` (`"2026-09"` / `"2026"`)                                                                                                                  |
 | header unit cell  | `data-date`, `data-weekend`, `data-today`                                                                                                              |
 | gridline          | `data-weekend`, `data-today`                                                                                                                           |
@@ -489,4 +568,6 @@ Kept in `unstyled` mode too — they describe the data, not the styling.
 | row               | `data-row-id`, `data-drag-target` (the drag is in this row)                                                                                            |
 | dragged range     | `data-range`; the dates at the pointer: `data-drag-label`, `data-flip` (they are left of it)                                                           |
 | bar               | `data-kind` (`bar`/`milestone`), `data-intent`, `data-inset`, `data-disabled`, `data-clipped-start`, `data-clipped-end`, `data-movable`, `data-moving` |
-| bar being dragged | `data-ghost`, and a bar's `data-kind`, `data-intent`, `data-inset`, `data-clipped-*`                                                                   |
+| bar, stacked      | `data-lane` (`"0"` is the top one)                                                                                                                     |
+| row strip         | `data-strip`; its cells: `data-date`, `data-weekend`, `data-today`                                                                                     |
+| bar being dragged | `data-ghost`, and a bar's `data-kind`, `data-intent`, `data-inset`, `data-disabled`, `data-clipped-*`, `data-lane`                                     |

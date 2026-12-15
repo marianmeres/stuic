@@ -7,6 +7,7 @@
 		addDaysIso,
 		iconCalendar,
 		type GanttBar,
+		type GanttColumn,
 		type GanttMoveBarDetail,
 		type GanttRow,
 		type GanttSelectDetail,
@@ -87,8 +88,9 @@
 		},
 	];
 
-	// A resource lane view: several bars per row, and an `inset` emphasis range —
-	// the wide bar is the truck's whole occupancy, the thin one the event days.
+	// A resource view: several bars per row, and an `inset` emphasis range — the wide bar
+	// is the truck's whole occupancy, the thin one the event days. The two are one job, so
+	// they share a `group` and move together.
 	const FLEET: GanttRow[] = [
 		{
 			id: "truck-1",
@@ -100,7 +102,7 @@
 					to: "2026-09-06",
 					intent: "primary",
 					title: "Job A — transport out to return",
-					data: "job-a",
+					group: "job-a",
 				},
 				{
 					from: "2026-09-03",
@@ -108,7 +110,7 @@
 					inset: true,
 					intent: "success",
 					title: "Job A — event days",
-					data: "job-a",
+					group: "job-a",
 				},
 				{ from: "2026-09-10", to: "2026-09-12", intent: "primary", title: "Job C" },
 			],
@@ -151,12 +153,12 @@
 		);
 	}
 
-	// Job A is two bars, its event days inside its transport. The chart does not know
-	// that they belong together, so it moves the one that was grabbed and the page takes
-	// the other one along, by the same number of days.
+	// Job A is two bars, its event days inside its transport. They move together on the
+	// chart (`group`), and the callback comes once, for the one that was grabbed. So the
+	// page takes the other one along, by the same number of days.
 	function reassign({ bar, rowIndex, toRowIndex, shiftDays }: GanttMoveBarDetail) {
 		const moved = fleet[rowIndex].bars.filter(
-			(b) => b === bar || (b.data !== undefined && b.data === bar.data)
+			(b) => b === bar || (b.group !== undefined && b.group === bar.group)
 		);
 		const shift = (b: GanttBar): GanttBar => ({
 			...b,
@@ -171,13 +173,32 @@
 		});
 	}
 
-	function book({ from, to, rowIndex }: GanttSelectRangeDetail) {
+	function book({ from, to, rowIndex, via }: GanttSelectRangeDetail) {
+		lastSelection = `${from} → ${to}, via ${via}`;
 		fleet = fleet.map((row, i) =>
 			i === rowIndex
 				? { ...row, bars: [...row.bars, { from, to, intent: "info", title: "Booked" }] }
 				: row
 		);
 	}
+
+	// The same bars, for a page of their own: who is booked twice, and how full each day is
+	const CAPACITY = 1;
+
+	/** Bookings of a row that touch a column (a day, or a whole week or month) */
+	function bookedIn(row: GanttRow, column: GanttColumn) {
+		const last = addDaysIso(column.date, column.days - 1);
+		return row.bars.filter(
+			(b) =>
+				!b.inset &&
+				!b.milestone &&
+				(b.from as string) <= last &&
+				((b.to ?? b.from) as string) >= column.date
+		).length;
+	}
+
+	let stacked = $state(true);
+	let lastSelection = $state("");
 
 	// ButtonGroupRadio binds a plain string; the union is derived from it
 	let unitValue = $state("day");
@@ -199,8 +220,8 @@
 	<div>
 		<h1 class="mb-2 text-2xl font-bold">Gantt</h1>
 		<p class="text-muted-foreground">
-			Whole-day ranges on a shared time axis. Rows are lanes, bars are ranges (inclusive
-			at both ends), milestones are points.
+			Whole-day ranges on a shared time axis. Bars are ranges (inclusive at both ends),
+			milestones are points.
 		</p>
 	</div>
 
@@ -245,15 +266,24 @@
 	<!-- ------------------------------------------------------------------ -->
 	<section class="space-y-3">
 		<h2 class="text-lg font-semibold">
-			Resource lanes — several bars per row, <code>inset</code> emphasis
+			Resources — several bars per row, <code>overlap="stack"</code>, a strip of loads
 		</h2>
 		<p class="text-muted-foreground">
 			<code>onSelectRange</code>: click a day, or drag across several with the mouse, to
 			book them. <code>onMoveBar</code> with <code>moveAcrossRows</code>: drag a bar to
-			other days or to another truck. Esc cancels a drag.
+			other days or to another truck; job A is two bars with one <code>group</code>, so
+			they go together. Esc cancels a drag.
 		</p>
+		<div class="flex flex-wrap items-center gap-4 text-sm">
+			<label class="flex items-center gap-2">
+				<input type="checkbox" bind:checked={stacked} />
+				<code>overlap="stack"</code>
+			</label>
+			<span>Last booked: <code>{lastSelection || "—"}</code></span>
+		</div>
 		<Gantt
 			rows={fleet}
+			overlap={stacked ? "stack" : "line"}
 			onSelectRange={book}
 			onMoveBar={reassign}
 			moveAcrossRows
@@ -266,6 +296,20 @@
 			{#snippet renderCorner()}
 				<span class="text-muted-foreground">Resource</span>
 			{/snippet}
+			{#snippet renderRowStrip({ row, column })}
+				{@const booked = bookedIn(row, column)}
+				{#if booked}
+					<span
+						class={booked > CAPACITY
+							? "text-(--stuic-color-surface-destructive-foreground) font-bold"
+							: undefined}
+						title="{column.date}: {booked} of {CAPACITY}"
+					>
+						{booked}<span class="sr-only">{" "}booked on {column.date}</span>
+					</span>
+				{/if}
+			{/snippet}
+			{#snippet renderRowStripLabel()}load{/snippet}
 		</Gantt>
 	</section>
 

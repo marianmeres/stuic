@@ -678,3 +678,266 @@ test("the left column draws the row separators over its own color", async () => 
 		getComputedStyle(rows[1].querySelector(".stuic-gantt-row-label")!).borderBottomColor
 	).toBe("rgba(0, 0, 0, 0)");
 });
+
+// ============================================================================
+// overlap="stack"
+// ============================================================================
+
+const BUSY: GanttRow[] = [
+	{
+		id: "busy",
+		label: "Busy",
+		description: "three at once",
+		bars: [
+			{ from: "2026-09-01", to: "2026-09-05", title: "a" },
+			{ from: "2026-09-02", to: "2026-09-04", title: "a-inset", inset: true },
+			{ from: "2026-09-04", to: "2026-09-08", title: "b" },
+			{ from: "2026-09-05", milestone: true, title: "c" },
+			{ from: "2026-09-06", to: "2026-09-07", title: "d" },
+		],
+	},
+	{ id: "calm", label: "Calm", bars: [{ from: "2026-09-01", title: "e" }] },
+	{ id: "none", label: "None", bars: [] },
+];
+// No theme here, so no border color, and a border without one is not drawn at all
+const FRAME = {
+	...WINDOW,
+	today: null,
+	style: "--stuic-gantt-border-width: 1px; --stuic-gantt-border-color: rgb(1, 2, 3);",
+};
+const lanes = (c: HTMLElement) =>
+	Object.fromEntries(bars(c).map((b) => [b.title, b.dataset.lane]));
+const rect = (el: Element) => el.getBoundingClientRect();
+const middle = (el: Element) => rect(el).top + rect(el).height / 2;
+const titled = (c: HTMLElement, title: string) => bars(c).find((b) => b.title === title)!;
+
+test("by default nothing is stacked, and the markup does not mention it", async () => {
+	const { container } = await render(Gantt, { rows: BUSY, ...FRAME });
+	expect(root(container).hasAttribute("data-overlap")).toBe(false);
+	expect(root(container).hasAttribute("data-row-strip")).toBe(false);
+	expect(container.querySelector("[data-lane], [data-strip]")).toBeNull();
+	expect(container.innerHTML).not.toContain("--_gantt-lane");
+	expect(middle(titled(container, "a"))).toBe(middle(titled(container, "b")));
+});
+
+test("stack: bars that share a day are apart, the rest share a lane", async () => {
+	const { container } = await render(Gantt, { rows: BUSY, ...FRAME, overlap: "stack" });
+	expect(lanes(container)).toEqual({
+		a: "0",
+		"a-inset": "0",
+		b: "1",
+		c: "2",
+		d: "0",
+		e: "0",
+	});
+	// none of them touch, on the screen and not just by number
+	const drawn = bars(container).filter((b) => !b.hasAttribute("data-inset"));
+	for (const [i, x] of drawn.entries()) {
+		for (const y of drawn.slice(i + 1)) {
+			const [p, q] = [rect(x), rect(y)];
+			const apart =
+				p.bottom <= q.top ||
+				q.bottom <= p.top ||
+				p.right <= q.left + 0.5 ||
+				q.right <= p.left + 0.5;
+			expect(apart, `${x.title} and ${y.title}`).toBe(true);
+		}
+	}
+	// the thinner one is in the middle of the bar around it
+	expect(middle(titled(container, "a-inset"))).toBe(middle(titled(container, "a")));
+});
+
+test("stack: the row grows with its lanes, with the same room above and below", async () => {
+	const { container } = await render(Gantt, { rows: BUSY, ...FRAME, overlap: "stack" });
+	const tracks = [...container.querySelectorAll(".stuic-gantt-track")].map(rect);
+	// 3 lanes × 20px, 2 gaps × 4px, 2 × 10px around
+	expect(tracks.map((t) => t.height)).toEqual([88, 40, 40]);
+	expect(rect(titled(container, "a")).top - tracks[0].top).toBe(10);
+	expect(tracks[0].bottom - rect(titled(container, "b")).bottom).toBe(10 + 24);
+	// a single lane is where it is without stacking: in the middle
+	expect(rect(titled(container, "e")).top - tracks[1].top).toBe(10);
+});
+
+test("stack: the label's first line is level with the first lane, at any row height", async () => {
+	for (const size of [
+		"",
+		"--stuic-gantt-row-height: 5rem;",
+		"--stuic-gantt-lane-padding: 1rem;",
+	]) {
+		const { container, unmount } = await render(Gantt, {
+			rows: BUSY,
+			...FRAME,
+			overlap: "stack",
+			style: `${FRAME.style} line-height: 24px; ${size}`,
+		});
+		const title = container.querySelector(".stuic-gantt-row-title")!;
+		expect(Math.abs(middle(title) - middle(titled(container, "a"))), size).toBeLessThan(
+			1
+		);
+		await unmount();
+	}
+});
+
+test("stack: lanes go by the dates, not by what is in view; a bar out of view has none", async () => {
+	const rows: GanttRow[] = [
+		{
+			bars: [
+				// both cut off at the window's start: there the first looks like the longer one
+				{ from: "2026-08-30", to: "2026-09-09", title: "later" },
+				{ from: "2026-08-20", to: "2026-09-03", title: "earlier" },
+				{ from: "2026-08-01", to: "2026-08-31", title: "gone" },
+			],
+		},
+	];
+	const { container } = await render(Gantt, { rows, ...FRAME, overlap: "stack" });
+	expect(lanes(container)).toEqual({ later: "1", earlier: "0" });
+});
+
+test("stack: switched on and off, the lanes come and go", async () => {
+	const { container, rerender } = await render(Gantt, { rows: BUSY, ...FRAME });
+	await rerender({ overlap: "stack" });
+	expect(lanes(container).b).toBe("1");
+	await rerender({ overlap: "line" });
+	expect(lanes(container).b).toBeUndefined();
+});
+
+// ============================================================================
+// renderRowStrip
+// ============================================================================
+
+const stripCell = createRawSnippet<
+	[{ row: GanttRow; rowIndex: number; column: { date: string } }]
+>((arg) => ({
+	render: () => `<span>${arg().rowIndex}:${arg().row.id}:${arg().column.date}</span>`,
+}));
+const stripLabel = createRawSnippet<[{ row: GanttRow; rowIndex: number }]>((arg) => ({
+	render: () => `<span>load ${arg().row.id} ${arg().rowIndex}</span>`,
+}));
+const strips = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>("[data-strip]")];
+
+test("strip: a cell per column in every row, inside the row", async () => {
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		...WINDOW,
+		today: "2026-09-03",
+		renderRowStrip: stripCell,
+		renderRowStripLabel: stripLabel,
+	} as never);
+	const s = strips(container);
+	expect(s.map((x) => x.closest("[data-row-id]")!.getAttribute("data-row-id"))).toEqual([
+		"a",
+		"b",
+	]);
+	expect(s.every((x) => !x.closest(".stuic-gantt-track"))).toBe(true);
+	const cells = [...s[1].children] as HTMLElement[];
+	expect(cells.length).toBe(10);
+	expect(cells[2].textContent).toBe("1:b:2026-09-03");
+	expect(cells.filter((x) => x.hasAttribute("data-today")).length).toBe(1);
+	expect(
+		cells.filter((x) => x.hasAttribute("data-weekend")).map((x) => x.dataset.date)
+	).toEqual(["2026-09-05", "2026-09-06"]);
+	expect(
+		[...container.querySelectorAll(".stuic-gantt-strip-label")].map((x) =>
+			x.textContent!.trim()
+		)
+	).toEqual(["load a 0", "load b 1"]);
+});
+
+test("strip: one cell per week or month column too", async () => {
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		...WINDOW,
+		unit: "week",
+		today: null,
+		renderRowStrip: stripCell,
+	} as never);
+	expect([...strips(container)[0].children].map((x) => x.textContent)).toEqual([
+		"0:a:2026-08-31",
+		"0:a:2026-09-07",
+	]);
+});
+
+test("strip: the cells are as wide as the columns, whatever the zoom and the labels", async () => {
+	for (const props of [
+		{ unitWidth: 80 }, // scrolls
+		{ unitWidth: 20 }, // stretched to the frame, with text wider than a column
+		{ unitWidth: "fit" },
+		{ labels: false },
+		{ overlap: "stack" },
+	]) {
+		const { container, unmount } = await render(Gantt, {
+			rows: ROWS,
+			...FRAME,
+			renderRowStrip: stripCell,
+			...props,
+		} as never);
+		container.style.width = "600px";
+		await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+		const sides = (els: Iterable<Element>) =>
+			[...els].map((x) => [rect(x).left, rect(x).right].map(Math.round));
+		const header = sides(units(container));
+		const hint = JSON.stringify(props);
+		for (const s of strips(container)) expect(sides(s.children), hint).toEqual(header);
+		const vp = container.querySelector(".stuic-gantt-viewport")!;
+		for (const row of container.querySelectorAll(".stuic-gantt-row")) {
+			expect(Math.round(rect(row).width), hint).toBe(vp.scrollWidth);
+		}
+		if (props.unitWidth !== 80) expect(vp.scrollWidth, hint).toBe(vp.clientWidth);
+		await unmount();
+	}
+});
+
+test("strip: both cells of the left column stay put while the rest scrolls", async () => {
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		...FRAME,
+		unitWidth: 80,
+		renderRowStrip: stripCell, // and no label for it: the column is covered all the same
+	} as never);
+	container.style.width = "400px";
+	const vp = container.querySelector<HTMLElement>(".stuic-gantt-viewport")!;
+	vp.scrollLeft = 250;
+	await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+	expect(vp.scrollLeft).toBe(250);
+	const left = rect(vp).left + vp.clientLeft;
+	const rows = [...container.querySelectorAll(".stuic-gantt-row")];
+	for (const row of rows) {
+		const label = rect(row.querySelector(".stuic-gantt-row-label")!);
+		const below = rect(row.querySelector(".stuic-gantt-strip-label")!);
+		expect([label.left, label.width]).toEqual([left, 192]);
+		expect([below.left, below.width]).toEqual([left, 192]);
+		// one column from top to bottom, over the row's separator too
+		expect(below.top).toBe(label.bottom);
+		expect(below.bottom).toBe(rect(row).bottom);
+		expect(rect(strips(container)[0]).left).toBe(left + 192 - 250);
+	}
+});
+
+test("strip: the track keeps the row's minimum height, the strip is on top of it", async () => {
+	const { container } = await render(Gantt, {
+		rows: BUSY.map((r) => ({ ...r, label: undefined })),
+		...FRAME,
+		renderRowStrip: stripCell,
+	} as never);
+	for (const t of container.querySelectorAll(".stuic-gantt-track")) {
+		expect(rect(t).height).toBe(40);
+		expect(rect(t.nextElementSibling!).top).toBe(rect(t).bottom);
+	}
+	expect(container.querySelector(".stuic-gantt-strip-label")).toBeNull();
+});
+
+test("strip and lanes, unstyled: the data contract and no classes", async () => {
+	const { container } = await render(Gantt, {
+		rows: BUSY,
+		...FRAME,
+		unstyled: true,
+		overlap: "stack",
+		renderRowStrip: stripCell,
+		renderRowStripLabel: stripLabel,
+	} as never);
+	const rootEl = container.querySelector('[data-overlap="stack"][data-row-strip]')!;
+	expect(rootEl).not.toBeNull();
+	expect(rootEl.querySelectorAll("[data-lane]").length).toBe(6);
+	expect(strips(container).length).toBe(3);
+	expect(container.innerHTML).not.toContain("stuic-gantt-strip");
+});
