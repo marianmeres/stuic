@@ -583,3 +583,68 @@ test("unitWidth='fit' never scrolls horizontally, however many columns", async (
 	expect(m.hScroll).toBe(0);
 	expect(m.grid).toBe(m.units);
 });
+
+// ============================================================================
+// frame colors — `--stuic-gantt-label-bg` and `--stuic-gantt-header-weekend-bg`
+// are read with a fallback to another Gantt token, which only works if that
+// fallback is resolved where it is used, not at :root. So the overrides below
+// are set on the chart itself, the way a consumer scopes them.
+// ============================================================================
+
+const bg = (el: Element | null) => getComputedStyle(el as Element).backgroundColor;
+
+test("by default the left column takes the header's color, not the body's", async () => {
+	const root = document.documentElement.style;
+	root.setProperty("--stuic-color-surface", "rgb(1, 2, 3)");
+	root.setProperty("--stuic-color-background", "rgb(4, 5, 6)");
+	try {
+		const { container } = await render(Gantt, { rows: ROWS, ...WINDOW, today: null });
+		expect(bg(container.querySelector(".stuic-gantt-head"))).toBe("rgb(1, 2, 3)");
+		expect(bg(container.querySelector(".stuic-gantt-row-label"))).toBe("rgb(1, 2, 3)");
+		expect(bg(container.querySelector(".stuic-gantt-viewport"))).toBe("rgb(4, 5, 6)");
+	} finally {
+		root.removeProperty("--stuic-color-surface");
+		root.removeProperty("--stuic-color-background");
+	}
+});
+
+test("a header-bg or weekend-bg set on the chart reaches the left column and the header's weekends", async () => {
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		...WINDOW,
+		today: null,
+		style:
+			"--stuic-gantt-header-bg: rgb(1, 2, 3); --stuic-gantt-weekend-bg: rgb(4, 5, 6);",
+	});
+	expect(bg(container.querySelector(".stuic-gantt-row-label"))).toBe("rgb(1, 2, 3)");
+	expect(bg(container.querySelector(".stuic-gantt-unit[data-weekend]"))).toBe(
+		"rgb(4, 5, 6)"
+	);
+	expect(bg(container.querySelector(".stuic-gantt-gridline[data-weekend]"))).toBe(
+		"rgb(4, 5, 6)"
+	);
+});
+
+test("label-bg and header-weekend-bg, once set, win and leave the rest alone", async () => {
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		...WINDOW,
+		today: null,
+		style: [
+			"--stuic-gantt-header-bg: rgb(1, 2, 3)",
+			"--stuic-gantt-weekend-bg: rgb(4, 5, 6)",
+			"--stuic-gantt-label-bg: rgb(7, 8, 9)",
+			"--stuic-gantt-header-weekend-bg: rgb(10, 11, 12)",
+		].join(";"),
+	});
+	expect(bg(container.querySelector(".stuic-gantt-row-label"))).toBe("rgb(7, 8, 9)");
+	expect(bg(container.querySelector(".stuic-gantt-head"))).toBe("rgb(1, 2, 3)");
+	expect(bg(container.querySelector(".stuic-gantt-corner"))).toBe("rgb(1, 2, 3)");
+	expect(bg(container.querySelector(".stuic-gantt-unit[data-weekend]"))).toBe(
+		"rgb(10, 11, 12)"
+	);
+	// the body's weekend column keeps its own token
+	expect(bg(container.querySelector(".stuic-gantt-gridline[data-weekend]"))).toBe(
+		"rgb(4, 5, 6)"
+	);
+});

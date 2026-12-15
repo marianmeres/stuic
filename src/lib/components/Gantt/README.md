@@ -337,10 +337,11 @@ The built-in texts use none of the values; they are there for a catalog of your 
 | `--stuic-gantt-header-sub-text`       | `--stuic-color-muted-foreground` | Weekday / week-number line        |
 | `--stuic-gantt-grid-line-color`       | `--stuic-color-border`           | Column separators                 |
 | `--stuic-gantt-weekend-bg`            | `--stuic-color-muted`            | Saturday/Sunday shading           |
+| `--stuic-gantt-header-weekend-bg`     | `--stuic-gantt-weekend-bg`       | Saturday/Sunday in the header     |
 | `--stuic-gantt-today-color`           | not declared (see below)         | Today line and header flag        |
 | `--stuic-gantt-today-width`           | `2px`                            | Today line thickness              |
 | `--stuic-gantt-row-bg-hover`          | translucent muted                | Row hover (keeps shading visible) |
-| `--stuic-gantt-label-bg`              | `--stuic-color-background`       | Left column (must stay opaque)    |
+| `--stuic-gantt-label-bg`              | `--stuic-gantt-header-bg`        | Left column (must stay opaque)    |
 | `--stuic-gantt-label-padding`         | `0.375rem 0.75rem`               | Left column padding               |
 | `--stuic-gantt-label-font-size`       | `--text-base`                    | Row title size                    |
 | `--stuic-gantt-label-text`            | `--stuic-color-foreground`       | Row title color                   |
@@ -364,6 +365,19 @@ Structural tokens are resolved as fallbacks at the usage sites, so
 `--stuic-gantt-bar-radius` → `--stuic-radius` (bars),
 `--stuic-gantt-border-width` → `--stuic-border-width`, and
 `--stuic-gantt-transition` → `--stuic-transition`.
+
+`--stuic-gantt-label-bg` and `--stuic-gantt-header-weekend-bg` are not declared either: each
+falls back to another Gantt token, read where it is used, so an override of that token on the
+chart itself still reaches them. By default the left column takes the header's color, framing
+the body (`--stuic-gantt-bg`) on two sides, and the header's weekend cells take the body's
+weekend shading, so it runs unbroken from top to bottom. Set either token to break the link:
+
+```svelte
+<Gantt
+	style="--stuic-gantt-header-weekend-bg: color-mix(in oklab, var(--stuic-gantt-header-bg) 90%, black);"
+	…
+/>
+```
 
 `--stuic-gantt-today-color` is an override hook too, because its two roles default
 differently: the line is a fill (`--stuic-color-destructive`), the header flag is text

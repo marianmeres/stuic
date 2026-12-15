@@ -31,6 +31,10 @@
 	/* Grid */
 	--stuic-gantt-grid-line-color: var(--stuic-color-border);
 	--stuic-gantt-weekend-bg: var(--stuic-color-muted);
+	/* `--stuic-gantt-header-weekend-bg` is deliberately NOT declared: the header's weekend
+	   cells read it with `--stuic-gantt-weekend-bg` as the fallback, so the shading runs
+	   unbroken from header to body until it is set. Declared here, it would resolve the
+	   weekend color at :root and miss a weekend override set on the chart itself. */
 	/* `--stuic-gantt-today-color` is deliberately NOT declared: it is read as a fallback
 	   argument at its two usage sites, which default differently. The line is a fill (the
 	   raw destructive), the header flag is text (surface-destructive-foreground). Set the
@@ -39,7 +43,9 @@
 
 	/* Row + left label column */
 	--stuic-gantt-row-bg-hover: color-mix(in srgb, var(--stuic-color-muted) 45%, transparent);
-	--stuic-gantt-label-bg: var(--stuic-color-background);
+	/* `--stuic-gantt-label-bg` is deliberately NOT declared either: the left column reads
+	   it with `--stuic-gantt-header-bg` as the fallback, so the header and the left column
+	   frame the body in one color, and one header override moves both. */
 	--stuic-gantt-label-padding: 0.375rem 0.75rem;
 	--stuic-gantt-label-font-size: var(--text-base);
 	--stuic-gantt-label-text: var(--stuic-color-foreground);
@@ -204,7 +210,7 @@
 	}
 
 	.stuic-gantt-unit[data-weekend] {
-		background: var(--stuic-gantt-weekend-bg);
+		background: var(--stuic-gantt-header-weekend-bg, var(--stuic-gantt-weekend-bg));
 	}
 
 	.stuic-gantt-unit[data-today] {
@@ -301,7 +307,7 @@
 		justify-content: center;
 		gap: 0.0625rem;
 		padding: var(--stuic-gantt-label-padding);
-		background: var(--stuic-gantt-label-bg);
+		background: var(--stuic-gantt-label-bg, var(--stuic-gantt-header-bg));
 		border-right: var(--stuic-gantt-border-width, var(--stuic-border-width)) solid
 			var(--stuic-gantt-border-color);
 		overflow: hidden;
