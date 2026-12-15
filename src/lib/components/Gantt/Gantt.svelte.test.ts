@@ -648,3 +648,28 @@ test("label-bg and header-weekend-bg, once set, win and leave the rest alone", a
 		"rgb(4, 5, 6)"
 	);
 });
+
+test("the left column draws the row separators over its own color", async () => {
+	// the row's separator lies over the body, where a translucent border can match the
+	// left column's color; the label must cover that slot and draw the line itself
+	const { container } = await render(Gantt, {
+		rows: ROWS,
+		...WINDOW,
+		today: null,
+		style: "--stuic-gantt-border-width: 1px; --stuic-gantt-border-color: rgb(1, 2, 3);",
+	});
+	const rows = [...container.querySelectorAll<HTMLElement>(".stuic-gantt-row")];
+	expect(rows.length).toBe(2);
+	for (const row of rows) {
+		const label = row.querySelector(".stuic-gantt-row-label")!;
+		expect(label.getBoundingClientRect().bottom).toBe(row.getBoundingClientRect().bottom);
+		expect(getComputedStyle(label).borderBottomWidth).toBe("1px");
+	}
+	expect(
+		getComputedStyle(rows[0].querySelector(".stuic-gantt-row-label")!).borderBottomColor
+	).toBe("rgb(1, 2, 3)");
+	// the last row has no separator, so neither has its label
+	expect(
+		getComputedStyle(rows[1].querySelector(".stuic-gantt-row-label")!).borderBottomColor
+	).toBe("rgba(0, 0, 0, 0)");
+});

@@ -310,7 +310,18 @@
 		background: var(--stuic-gantt-label-bg, var(--stuic-gantt-header-bg));
 		border-right: var(--stuic-gantt-border-width, var(--stuic-border-width)) solid
 			var(--stuic-gantt-border-color);
+		/* The row's own separator is drawn over the body (the row has no background, so
+		   the grid shows through), and a translucent border over a light body can land
+		   on the left column's color: the line vanished there. The label reaches down
+		   over it instead, its background included, and draws the line over that. */
+		margin-bottom: calc(-1 * var(--stuic-gantt-border-width, var(--stuic-border-width)));
+		border-bottom: var(--stuic-gantt-border-width, var(--stuic-border-width)) solid
+			var(--stuic-gantt-border-color);
 		overflow: hidden;
+	}
+
+	.stuic-gantt-row:last-child .stuic-gantt-row-label {
+		border-bottom-color: transparent;
 	}
 
 	.stuic-gantt-row-title {
