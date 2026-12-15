@@ -447,6 +447,12 @@ Replace the entire `<tr>` on desktop. When this snippet is provided, DataTable d
 | `hideOnMobile` | `boolean`                       | `false`  | Hide in mobile view                       |
 | `renderValue`  | `(value, row) => string`        | -        | Value formatter                           |
 
+Text wider than its column ends in an ellipsis. A cell whose only element is a `Pill`
+(bare, or inside a link or a wrapper) clips instead, so no "…" appears after a pill that is
+shown whole. For text followed by a pill, put the text in an element of its own
+(`<span>{name}</span> <Pill>…</Pill>`) and it keeps the ellipsis; or set `class` to
+`text-ellipsis` / `text-clip` to decide per column.
+
 ## i18n
 
 All built-in texts go through the `t` prop. English is the built-in default; Slovak ships

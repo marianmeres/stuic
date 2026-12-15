@@ -202,6 +202,22 @@
 		white-space: nowrap;
 	}
 
+	/*
+	   A lone pill a few pixels wider than its column still shows whole (it runs into
+	   the cell's padding), yet the ellipsis is drawn after it and reads as a value cut
+	   short. So a cell whose only element is a pill clips instead -- directly, or
+	   inside the `rowHref` anchor and/or one wrapper. With several pills the ellipsis
+	   stays: there it does stand for something hidden.
+	*/
+	.stuic-data-table
+		td:has(
+			> .stuic-pill:only-child,
+			> :only-child > .stuic-pill:only-child,
+			> :only-child > :only-child > .stuic-pill:only-child
+		) {
+		text-overflow: clip;
+	}
+
 	.stuic-data-table td[data-align="center"] {
 		text-align: center;
 	}
