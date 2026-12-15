@@ -694,6 +694,92 @@ test("with moveAcrossRows the chart scrolls down to rows that are not in view", 
 	expect(moves(onMoveBar)).toEqual([["2026-09-05", "2026-09-05", 0, "r0", "r11"]]);
 });
 
+test('moveAcrossRows="only": the bar changes rows and keeps its days', async () => {
+	const onMoveBar = vi.fn();
+	const rows: GanttRow[] = [
+		{ id: "a", label: "Ann", bars: [] },
+		// reaches past the window: the dates reported are still all its own
+		{ id: "b", label: "Bob", bars: [{ from: "2026-08-20", to: "2026-09-02" }] },
+		{ id: "c", bars: [] },
+	];
+	const { container } = await chart({ rows, onMoveBar, moveAcrossRows: "only" });
+	const b = bar(container, 1);
+	const label = () => container.querySelector("[data-drag-label]")?.textContent?.trim();
+
+	await hold(b, at(container, 1, 0.5), at(container, 0, 6.5));
+	expect(track(container, 0).contains(ghost(container))).toBe(true);
+	expect(ghost(container)!.style.left).toBe("0%");
+	expect(ghost(container)!.style.width).toBe("20%");
+	expect(label()).toBe("Ann");
+
+	// a row without a label has nothing to say: no empty box at the pointer
+	fire(b, "pointermove", at(container, 2, 6.5));
+	await frames();
+	expect(track(container, 2).contains(ghost(container))).toBe(true);
+	expect(label()).toBeUndefined();
+
+	fire(b, "pointerup", at(container, 0, 6.5));
+	await frames();
+	expect(moves(onMoveBar)).toEqual([["2026-08-20", "2026-09-02", 0, "b", "a"]]);
+
+	// sideways in its own row is not a move
+	await hold(b, at(container, 1, 0.5), at(container, 1, 6.5));
+	expect(label()).toBe("Bob");
+	fire(b, "pointerup", at(container, 1, 6.5));
+	expect(onMoveBar).toHaveBeenCalledOnce();
+});
+
+test('moveAcrossRows="only": at the edges the chart scrolls up and down, not sideways', async () => {
+	const rows: GanttRow[] = Array.from({ length: 12 }, (_, i) => ({
+		id: `r${i}`,
+		bars: i ? [] : [{ from: "2026-09-01" }],
+	}));
+	const props = { rows, onMoveBar: vi.fn(), unitWidth: 80 };
+	const style = "--stuic-gantt-max-height: 200px;";
+	const { container, rerender } = await chart(
+		{ ...props, style, moveAcrossRows: "only" },
+		300
+	);
+	const vp = viewport(container);
+	const b = bar(container, 0);
+	const r = vp.getBoundingClientRect();
+	const corner = { x: r.right + 20, y: r.bottom + 20 };
+	const end = () => vp.scrollHeight - vp.clientHeight;
+
+	await hold(b, at(container, 0, 0.5), corner);
+	await expect.poll(() => vp.scrollTop).toBe(end());
+	expect(vp.scrollLeft).toBe(0);
+	fire(b, "pointercancel", corner);
+
+	// the same drag does scroll sideways where the days can change
+	vp.scrollTop = 0;
+	await rerender({ moveAcrossRows: true });
+	await hold(b, at(container, 0, 0.5), corner);
+	await expect.poll(() => vp.scrollTop).toBe(end());
+	expect(vp.scrollLeft).toBeGreaterThan(0);
+});
+
+test("a long row label at the pointer is cut off, the dates never are", async () => {
+	const long = "A row with a label that goes on and on, ".repeat(5);
+	const rows = ROWS.map((r) => ({ ...r, label: long }));
+	const { container, rerender } = await chart({
+		rows,
+		labels: false,
+		onMoveBar: vi.fn(),
+		moveAcrossRows: "only",
+	});
+	const label = () => container.querySelector<HTMLElement>("[data-drag-label]")!;
+	const b = bar(container, 1);
+	await hold(b, at(container, 1, 4.5), at(container, 0, 4.5));
+	expect(label().offsetWidth).toBe(320); // 20rem: more than half of this chart
+	expect(label().scrollWidth).toBeGreaterThan(label().clientWidth);
+	fire(b, "pointercancel", at(container, 0, 4.5));
+
+	await rerender({ moveAcrossRows: true });
+	await hold(b, at(container, 1, 4.5), at(container, 0, 4.5));
+	expect(label().scrollWidth).toBe(label().clientWidth);
+});
+
 test("the bar removed in the middle of a move: nothing to report", async () => {
 	const onMoveBar = vi.fn();
 	const { container, rerender } = await chart({ onMoveBar });

@@ -19,8 +19,11 @@ export interface PointerDragOptions {
 	viewport: HTMLElement;
 	/** What covers the container's edges (px): the sticky label column and header. */
 	insets?: { left: number; top: number };
-	/** Scroll up and down too, for a drag that can end in another row. */
-	vertical?: boolean;
+	/**
+	 * Which way the chart scrolls with the pointer at its edge: the ways in which the drag
+	 * changes something. Default `"x"`.
+	 */
+	scroll?: "x" | "y" | "both";
 	/**
 	 * The pointer moved, or the chart scrolled under it. Never called for a press that
 	 * stays a click. The position is kept within the visible part of the tracks, so a
@@ -43,7 +46,7 @@ export function isDragPress(e: PointerEvent): boolean {
  */
 export function startPointerDrag(
 	down: PointerEvent,
-	{ viewport, insets, vertical, onDrag, onEnd }: PointerDragOptions
+	{ viewport, insets, scroll = "x", onDrag, onEnd }: PointerDragOptions
 ): () => void {
 	const { pointerId, clientX: startX, clientY: startY } = down;
 	let x = startX;
@@ -98,8 +101,9 @@ export function startPointerDrag(
 		const seconds = lastTime ? Math.min(50, time - lastTime) / 1000 : 0;
 		lastTime = time;
 		const area = visible();
-		const dx = step("x", pull(x, startX, area.x) * MAX_SPEED * seconds);
-		const dy = vertical ? step("y", pull(y, startY, area.y) * MAX_SPEED * seconds) : 0;
+		const distance = MAX_SPEED * seconds;
+		const dx = scroll === "y" ? 0 : step("x", pull(x, startX, area.x) * distance);
+		const dy = scroll === "x" ? 0 : step("y", pull(y, startY, area.y) * distance);
 		if (dx) viewport.scrollLeft += dx;
 		if (dy) viewport.scrollTop += dy;
 		report();

@@ -1253,7 +1253,7 @@ Horizontal schedule chart — project plans (task per row, progress, milestones)
 | `onSelect`       | `(detail) => void`              | —          | Bar click; also what turns bars into focusable `<button>`s |
 | `onSelectRange`  | `(detail) => void`              | —          | Click or mouse drag on a row's track: the dates it covered |
 | `onMoveBar`      | `(detail) => void`              | —          | A bar was dropped in a new place (mouse only)              |
-| `moveAcrossRows` | `boolean`                       | `false`    | With `onMoveBar`: also into another row                    |
+| `moveAcrossRows` | `boolean \| "only"`             | `false`    | With `onMoveBar`: into other rows too, or `"only"` those   |
 | `renderRowStrip` | `Snippet<[{ row, column, … }]>` | —          | One cell per column under every row's track                |
 | `invalid`        | `Snippet<[GanttAxisProblem]>`   | message    | Replaces the chart when the window cannot be drawn         |
 | `t`              | `TranslateFn`                   | English    | That built-in message (see `createGanttT`)                 |
@@ -1290,7 +1290,7 @@ Horizontal schedule chart — project plans (task per row, progress, milestones)
 
 `onSelectRange` gets `{ from, to, days, row, rowIndex, via }`: whole columns, inclusive, in the row where the drag started, and whether it was a `"click"` (or a tap) or a `"drag"`. Bars with a click of their own keep it.
 
-`onMoveBar` gets `{ bar, barIndex, row, rowIndex, toRow, toRowIndex, from, to, shiftDays }`. A bar moves by whole days at every `unit` and keeps its length. The chart never changes `rows`: update them in the callback (before saving, not after), or the bar is back where it was. `bar.movable: false` pins one bar, `disabled` ones never move. Bars of a row with the same `bar.group` are drawn moving together, but the callback comes once, for the grabbed one: shift the others by `shiftDays`.
+`onMoveBar` gets `{ bar, barIndex, row, rowIndex, toRow, toRowIndex, from, to, shiftDays }`. A bar moves by whole days at every `unit` and keeps its length. The chart never changes `rows`: update them in the callback (before saving, not after), or the bar is back where it was. `moveAcrossRows="only"` changes the row and never the days: `shiftDays` is `0`, and the row's `label` shows at the pointer in place of the dates. `bar.movable: false` pins one bar, `disabled` ones never move. Bars of a row with the same `bar.group` are drawn moving together, but the callback comes once, for the grabbed one: shift the others by `shiftDays`.
 
 For both: Esc cancels, the chart scrolls at its edges, and only a mouse drags (a finger scrolls the chart, its tap still selects). There is no keyboard equivalent, so keep a button or a form for the same thing.
 

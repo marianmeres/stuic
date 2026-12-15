@@ -198,6 +198,7 @@
 	}
 
 	let stacked = $state(true);
+	let rowsOnly = $state(false);
 	let lastSelection = $state("");
 
 	// ButtonGroupRadio binds a plain string; the union is derived from it
@@ -279,6 +280,10 @@
 				<input type="checkbox" bind:checked={stacked} />
 				<code>overlap="stack"</code>
 			</label>
+			<label class="flex items-center gap-2">
+				<input type="checkbox" bind:checked={rowsOnly} />
+				<code>moveAcrossRows="only"</code>: another truck, the same days
+			</label>
 			<span>Last booked: <code>{lastSelection || "—"}</code></span>
 		</div>
 		<Gantt
@@ -286,7 +291,7 @@
 			overlap={stacked ? "stack" : "line"}
 			onSelectRange={book}
 			onMoveBar={reassign}
-			moveAcrossRows
+			moveAcrossRows={rowsOnly ? "only" : true}
 			from="2026-08-31"
 			to="2026-09-20"
 			today="2026-09-08"

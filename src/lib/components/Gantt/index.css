@@ -670,6 +670,11 @@
 		translate: 0 calc(-100% - 0.75rem);
 		padding: var(--stuic-gantt-drag-label-padding);
 		font-size: var(--stuic-gantt-drag-label-font-size);
+		/* dates always fit; a row's label can be any length, and that side has half the chart */
+		max-width: max(50%, 20rem);
+		box-sizing: border-box;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		white-space: nowrap;
 		background: var(--stuic-gantt-drag-label-bg);
 		color: var(--stuic-gantt-drag-label-text);

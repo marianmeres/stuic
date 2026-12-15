@@ -176,8 +176,12 @@
 		 * where it was unless the callback updates `rows`. A finger never moves a bar.
 		 */
 		onMoveBar?: (detail: GanttMoveBarDetail) => void;
-		/** With `onMoveBar`: a bar may also be dropped in another row */
-		moveAcrossRows?: boolean;
+		/**
+		 * With `onMoveBar`: a bar may also be dropped in another row. `"only"`: that is all it
+		 * may do, its days stay as they are (`shiftDays` is `0`), and the row's `label` shows
+		 * at the pointer in place of the dates.
+		 */
+		moveAcrossRows?: boolean | "only";
 		/** Override a unit cell's header text */
 		formatColumn?: (column: GanttColumn, axis: GanttAxis) => string;
 		/** Override a group cell's header text (the month over its days, the year over its months) */
@@ -232,7 +236,7 @@
 	import type { Attachment } from "svelte/attachments";
 	import { on } from "svelte/events";
 	import { twMerge } from "../../utils/tw-merge.js";
-	import Thc from "../Thc/Thc.svelte";
+	import Thc, { isTHCNotEmpty } from "../Thc/Thc.svelte";
 	import {
 		formatIsoDate,
 		formatIsoDateRange,
@@ -468,7 +472,7 @@
 		| { kind: "move"; rowKey: Key; barKey: Key; toRowKey: Key; shiftDays: number };
 
 	let drag = $state.raw<Drag | null>(null);
-	/** Where the pointer is, relative to the root: the place of the dates label */
+	/** Where the pointer is, relative to the root: the place of the label there */
 	let dragAt = $state.raw({ x: 0, y: 0, flip: false });
 	let giveUpDrag: (() => void) | undefined;
 
@@ -550,7 +554,12 @@
 	});
 
 	let dragRowIndex = $derived(range?.rowIndex ?? move?.detail.toRowIndex);
-	let dragDates = $derived(range ?? move?.detail);
+	/** What it says at the pointer: what the drag changes, so the dates or only the row. */
+	let dragLabel = $derived.by((): THC | undefined => {
+		if (move && moveAcrossRows === "only") return move.detail.toRow.label;
+		const d = range ?? move?.detail;
+		return d && dates(d.from, d.to);
+	});
 
 	/** First and last day of a bar. `null` when they do not parse: it is not on the chart. */
 	function barDates(bar: GanttBar): [IsoDate, IsoDate] | null {
@@ -666,13 +675,14 @@
 		giveUpDrag = startPointerDrag(e, {
 			viewport: viewportEl,
 			insets: stickyInsets(),
-			vertical: moveAcrossRows,
+			scroll: moveAcrossRows === "only" ? "y" : moveAcrossRows ? "both" : "x",
 			onDrag(x, y) {
 				if (!axis) return giveUpDrag?.();
 				// Whole days, not columns: a bar has dates of its own, and snapped to a
 				// week or a month it would come out with another length.
 				const days = Math.round(dayAt(x) - grabbed);
-				const shiftDays = clampShift(from, to, days, axis);
+				const shiftDays =
+					moveAcrossRows === "only" ? 0 : clampShift(from, to, days, axis);
 				const toRowKey = (moveAcrossRows ? rowKeyAt(y) : undefined) ?? rowKey;
 				if (
 					drag?.kind !== "move" ||
@@ -947,7 +957,7 @@
 			</div>
 		{/if}
 	</div>
-	{#if dragDates}
+	{#if dragLabel && isTHCNotEmpty(dragLabel)}
 		<!-- Outside the viewport: inside, the one under the last row would make it scroll -->
 		<div
 			class={unstyled ? undefined : "stuic-gantt-drag-label"}
@@ -957,7 +967,7 @@
 			data-drag-label
 			aria-hidden="true"
 		>
-			{dates(dragDates.from, dragDates.to)}
+			<Thc thc={dragLabel} />
 		</div>
 	{/if}
 </div>

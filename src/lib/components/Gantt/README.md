@@ -34,7 +34,7 @@ bars and there are no dependency arrows. For a vertical event list (activity fee
 | `onSelect`       | `(detail: GanttSelectDetail) => void`  | -          | Bar click / Enter / Space — also what makes bars focusable buttons    |
 | `onSelectRange`  | `(d: GanttSelectRangeDetail) => void`  | -          | Click or mouse drag on a track — see [below](#selecting-a-range)      |
 | `onMoveBar`      | `(detail: GanttMoveBarDetail) => void` | -          | A bar was dropped in a new place — see [Moving bars](#moving-bars)    |
-| `moveAcrossRows` | `boolean`                              | `false`    | With `onMoveBar`: a bar may be dropped in another row                 |
+| `moveAcrossRows` | `boolean \| "only"`                    | `false`    | With `onMoveBar`: into other rows too, or `"only"` those              |
 | `formatColumn`   | `(column, axis) => string`             | -          | Override a unit cell's header text                                    |
 | `formatGroup`    | `(group, axis) => string`              | -          | Override a group cell's header text                                   |
 | `formatBarAria`  | `(detail) => string`                   | -          | Override a bar's accessible name                                      |
@@ -301,6 +301,10 @@ the bar and the row as they are in `rows`, the row it was dropped in, its new da
   the pointer, since a month column does not tell its days apart.
 - It stays in its row. `moveAcrossRows` lets it go to another one, which is right for
   resources (a job goes to another truck) and wrong for a plan whose rows are the tasks.
+- `moveAcrossRows="only"` is for a chart that settles who does the job and not when: the bar
+  goes to another row and keeps its days. `shiftDays` is `0`, `from` and `to` are the bar's
+  own, and the chart scrolls up and down but not sideways. The pointer carries
+  the `label` of the row in place of the dates, or nothing if the row has none.
 - `onSelect` and `href` work as before: they get the clicks, a drag is not one. Dropping a
   bar where it was reports nothing, and Esc cancels.
 - `disabled` bars do not move, and `movable: false` pins a single one.
@@ -514,7 +518,7 @@ The built-in texts use none of the values; they are there for a catalog of your 
 | `--stuic-gantt-bar-shadow-moving`     | a soft drop shadow               | The bar under the pointer         |
 | `--stuic-gantt-range-bg`              | translucent primary              | The range while it is dragged     |
 | `--stuic-gantt-range-border-color`    | `--stuic-color-primary`          | Its two ends                      |
-| `--stuic-gantt-drag-label-bg`         | `--stuic-color-foreground`       | The dates at the pointer          |
+| `--stuic-gantt-drag-label-bg`         | `--stuic-color-foreground`       | The dates (or row) at the pointer |
 | `--stuic-gantt-drag-label-text`       | `--stuic-color-background`       | Their color                       |
 | `--stuic-gantt-drag-label-font-size`  | `--text-sm`                      | Their size                        |
 | `--stuic-gantt-drag-label-padding`    | `0.125rem 0.5rem`                | Their padding                     |
@@ -566,7 +570,7 @@ Kept in `unstyled` mode too — they describe the data, not the styling.
 | today line        | `data-today-marker`                                                                                                                                    |
 | root, dragging    | `data-select-range` (`onSelectRange` is set), `data-dragging` (`"range"` / `"move"`, while it lasts)                                                   |
 | row               | `data-row-id`, `data-drag-target` (the drag is in this row)                                                                                            |
-| dragged range     | `data-range`; the dates at the pointer: `data-drag-label`, `data-flip` (they are left of it)                                                           |
+| dragged range     | `data-range`; the label at the pointer: `data-drag-label`, `data-flip` (it is left of it)                                                              |
 | bar               | `data-kind` (`bar`/`milestone`), `data-intent`, `data-inset`, `data-disabled`, `data-clipped-start`, `data-clipped-end`, `data-movable`, `data-moving` |
 | bar, stacked      | `data-lane` (`"0"` is the top one)                                                                                                                     |
 | row strip         | `data-strip`; its cells: `data-date`, `data-weekend`, `data-today`                                                                                     |
