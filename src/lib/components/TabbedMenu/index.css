@@ -15,11 +15,14 @@
 
 	/* Layout tokens */
 	--stuic-tabbed-menu-gap: calc(var(--spacing) * 1);
-	--stuic-tabbed-menu-padding-x: calc(var(--spacing) * 4);
 	--stuic-tabbed-menu-padding-y: calc(var(--spacing) * 2);
 	--stuic-tabbed-menu-transition: var(--stuic-transition);
 	--stuic-tabbed-menu-font-weight-active: var(--font-weight-medium);
-	--stuic-tabbed-menu-item-max-width: 10rem;
+	--stuic-tabbed-menu-fade-size: calc(var(--spacing) * 8);
+
+	/* Not declared, because their defaults differ by orientation (horizontal / vertical):
+	   --stuic-tabbed-menu-padding-x        calc(var(--spacing) * 3) / calc(var(--spacing) * 4)
+	   --stuic-tabbed-menu-item-max-width   100% / 10rem */
 }
 
 @layer components {
@@ -36,16 +39,18 @@
 		padding: 0;
 	}
 
+	/* As wide as its label. Cut only when it is wider than the whole bar. */
 	.stuic-tabbed-menu-item {
 		min-width: 0;
-		flex: 1;
-		max-width: var(--stuic-tabbed-menu-item-max-width);
+		flex: none;
+		max-width: var(--stuic-tabbed-menu-item-max-width, 100%);
 	}
 
 	.stuic-tabbed-menu-tab {
 		display: block;
 		width: 100%;
-		padding: var(--stuic-tabbed-menu-padding-y) var(--stuic-tabbed-menu-padding-x);
+		padding: var(--stuic-tabbed-menu-padding-y)
+			var(--stuic-tabbed-menu-padding-x, calc(var(--spacing) * 3));
 		border-radius: var(--stuic-tabbed-menu-radius, var(--stuic-radius))
 			var(--stuic-tabbed-menu-radius, var(--stuic-radius)) 0 0;
 		border: 1px solid var(--stuic-tabbed-menu-border);
@@ -89,6 +94,64 @@
 	}
 
 	/* ============================================================================
+	   HORIZONTAL ORIENTATION: tabs that do not fit are scrolled to
+	   ============================================================================ */
+
+	.stuic-tabbed-menu[data-orientation="horizontal"] {
+		overflow: auto hidden;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+		/* A tab scrolled to stops clear of the fade, by the focus or by the component
+		   (which reads this value). */
+		scroll-padding-inline: var(--stuic-tabbed-menu-fade-size);
+	}
+
+	/* Safari before 18.2 has no `scrollbar-width` */
+	.stuic-tabbed-menu[data-orientation="horizontal"]::-webkit-scrollbar {
+		display: none;
+	}
+
+	/* The bar clips what is outside of it, so the ring is drawn inside the tab. On the
+	   active tab in the color of its text: the ring color is often the tab's own. */
+	.stuic-tabbed-menu[data-orientation="horizontal"] .stuic-tabbed-menu-tab:focus-visible {
+		outline-offset: -4px;
+	}
+
+	.stuic-tabbed-menu[data-orientation="horizontal"]
+		.stuic-tabbed-menu-tab[aria-selected="true"]:focus-visible {
+		outline-color: var(--stuic-tabbed-menu-tab-text-active);
+	}
+
+	/* An end with more tabs beyond it fades out. The last two layers keep the bar's own
+	   border whole (a line under the tabs is one): the border box without the padding box. */
+	.stuic-tabbed-menu[data-orientation="horizontal"]:is(
+			[data-more-left="true"],
+			[data-more-right="true"]
+		) {
+		--_fade-left: 0px;
+		--_fade-right: 0px;
+		mask-image:
+			linear-gradient(
+				to right,
+				transparent,
+				#000 var(--_fade-left),
+				#000 calc(100% - var(--_fade-right)),
+				transparent
+			),
+			linear-gradient(#000, #000), linear-gradient(#000, #000);
+		mask-clip: padding-box, padding-box, border-box;
+		mask-composite: add, exclude, add;
+	}
+
+	.stuic-tabbed-menu[data-orientation="horizontal"][data-more-left="true"] {
+		--_fade-left: var(--stuic-tabbed-menu-fade-size);
+	}
+
+	.stuic-tabbed-menu[data-orientation="horizontal"][data-more-right="true"] {
+		--_fade-right: var(--stuic-tabbed-menu-fade-size);
+	}
+
+	/* ============================================================================
 	   VERTICAL ORIENTATION
 	   ============================================================================ */
 
@@ -98,8 +161,7 @@
 
 	.stuic-tabbed-menu[data-orientation="vertical"] .stuic-tabbed-menu-item {
 		max-width: none;
-		flex: none;
-		width: var(--stuic-tabbed-menu-item-max-width);
+		width: var(--stuic-tabbed-menu-item-max-width, 10rem);
 	}
 
 	.stuic-tabbed-menu[data-orientation="vertical"] .stuic-tabbed-menu-tab {
@@ -107,6 +169,7 @@
 			var(--stuic-tabbed-menu-radius, var(--stuic-radius));
 		border: 1px solid var(--stuic-tabbed-menu-border);
 		border-right: 0;
+		padding-inline: var(--stuic-tabbed-menu-padding-x, calc(var(--spacing) * 4));
 		text-align: left;
 	}
 

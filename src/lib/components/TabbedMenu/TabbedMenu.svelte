@@ -2,6 +2,7 @@
 	import type { HTMLAttributes } from "svelte/elements";
 	import type { THC } from "../Thc/index.js";
 	import { tr, type MaybeLocalized } from "../../utils/tr.js";
+	import { prefersReducedMotion } from "../../utils/prefers-reduced-motion.svelte.js";
 	import { twMerge } from "../../utils/tw-merge.js";
 	import Thc from "../Thc/Thc.svelte";
 
@@ -52,7 +53,8 @@
 </script>
 
 <script lang="ts">
-	//
+	import { untrack } from "svelte";
+
 	let {
 		items,
 		value = $bindable(),
@@ -170,6 +172,81 @@
 		}
 	}
 
+	// --- a horizontal bar with more tabs than fit ---------------------------------------
+
+	const reducedMotion = prefersReducedMotion();
+
+	// The ends of the bar that have more tabs beyond them, where index.css draws a fade.
+	let moreLeft = $state(false);
+	let moreRight = $state(false);
+
+	function measureEnds(bar: HTMLElement) {
+		const max = bar.scrollWidth - bar.clientWidth;
+		// `scrollLeft` runs from 0 to max, right to left from -max to 0
+		const isRtl = getComputedStyle(bar).direction === "rtl";
+		const left = isRtl ? bar.scrollLeft + max : bar.scrollLeft;
+		// 1px of tolerance: `scrollLeft` is fractional, the two widths are rounded
+		moreLeft = left > 1;
+		moreRight = max - left > 1;
+	}
+
+	// Scrolls the bar, and only the bar, just enough to show the tab. Not the native
+	// `scrollIntoView`: that one scrolls the page as well when the bar is off screen.
+	function reveal(bar: HTMLElement, tab: HTMLElement, behavior: ScrollBehavior) {
+		const b = bar.getBoundingClientRect();
+		const t = tab.getBoundingClientRect();
+		// room for the fade, "auto" (so none) on an unstyled bar
+		const margin = parseFloat(getComputedStyle(bar).scrollPaddingLeft) || 0;
+		const fromLeft = t.left - (b.left + margin);
+		const pastRight = t.right - (b.right - margin);
+		if (fromLeft < 0) bar.scrollBy({ left: fromLeft, behavior });
+		// a tab too wide for the room there is shows its beginning
+		else if (pastRight > 0)
+			bar.scrollBy({ left: Math.min(pastRight, fromLeft), behavior });
+	}
+
+	const selectedEl = () => (value === undefined ? undefined : buttonEls[value]);
+
+	// Attached to a horizontal bar. Two effects, so that a new `items` array does not take
+	// the bar back to the selected tab after the user has scrolled away from it.
+	function scrollsToSelected(bar: HTMLElement) {
+		// the width the selected tab was last brought into view at, 0 before the first time
+		let revealedAt = 0;
+
+		// The first measurement is the observer's own first call, before the first paint.
+		// The tabs are observed too: a changed label resizes its tab and not the bar.
+		$effect(() => {
+			void items;
+			const measure = () => measureEnds(bar);
+			const ro = new ResizeObserver(() => {
+				if (bar.clientWidth !== revealedAt) {
+					revealedAt = bar.clientWidth;
+					const tab = selectedEl();
+					if (tab) reveal(bar, tab, "instant");
+				}
+				measure();
+			});
+			ro.observe(bar);
+			for (const item of bar.children) ro.observe(item);
+			bar.addEventListener("scroll", measure, { passive: true });
+			return () => {
+				ro.disconnect();
+				bar.removeEventListener("scroll", measure);
+			};
+		});
+
+		// The selection has moved, or its tab has only now been rendered.
+		$effect(() => {
+			const tab = selectedEl();
+			if (!tab || !revealedAt) return;
+			reveal(bar, tab, untrack(() => reducedMotion.current) ? "instant" : "smooth");
+		});
+
+		return () => {
+			moreLeft = moreRight = false;
+		};
+	}
+
 	function getTabClass(item: TabbedMenuItem): string {
 		const isActive = value === item.id;
 		const isDisabled = item.disabled || disabled;
@@ -191,7 +268,10 @@
 		role="tablist"
 		aria-orientation={orientation}
 		data-orientation={orientation}
+		data-more-left={moreLeft || undefined}
+		data-more-right={moreRight || undefined}
 		{...rest}
+		{@attach orientation === "horizontal" && scrollsToSelected}
 	>
 		{#each items as item (item.id)}
 			{@const props = {

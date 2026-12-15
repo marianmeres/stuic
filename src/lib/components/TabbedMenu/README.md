@@ -43,6 +43,37 @@ A tab navigation component, horizontal or vertical, built on semantic `ul/li` ma
 
 Any other attribute goes to the `ul` element.
 
+## Tab Widths and Overflow
+
+In a horizontal bar a tab is as wide as its label, so a label is not cut to make room for
+the others. When the tabs do not all fit, the bar scrolls sideways:
+
+- An end of the bar with more tabs beyond it fades out. The bar's own border (a line under
+  the tabs) does not.
+- The selected tab is brought into view: when the bar is first shown, when the selection
+  moves and when the bar changes its width. Only the bar is scrolled, never the page.
+- The scrollbar is hidden. The bar is scrolled by touch, a trackpad, Shift and the mouse
+  wheel, or by moving through the tabs with the keyboard.
+
+Only a label wider than the whole bar is cut.
+
+```svelte
+<!-- Tabs of equal widths that fill the bar. A label that does not fit its share is cut. -->
+<TabbedMenu {items} classItem="flex-1" />
+
+<!-- Tabs that wrap to more rows instead of scrolling -->
+<TabbedMenu {items} class="flex-wrap" />
+```
+
+The bar clips what sticks out of it, such as a badge placed over the corner of a tab.
+
+An `unstyled` bar has none of this CSS. Give it `overflow-x-auto` and the selected tab is
+brought into view there as well. The ends with more tabs beyond them are marked with
+`data-more-left="true"` and `data-more-right="true"` on the `ul`, for a hint of your own.
+
+A vertical bar is a column of a fixed width (`--stuic-tabbed-menu-item-max-width`) and does
+not scroll.
+
 ## TabbedMenuItem Interface
 
 ```typescript
@@ -115,15 +146,19 @@ Override to customize appearance:
 | `--stuic-tabbed-menu-border-active`      | `--stuic-color-primary`            | Active tab border color |
 | `--stuic-tabbed-menu-gap`                | `calc(var(--spacing) * 1)`         | Gap between tabs        |
 | `--stuic-tabbed-menu-radius`             | `var(--stuic-radius)`              | Tab border radius       |
-| `--stuic-tabbed-menu-padding-x`          | `calc(var(--spacing) * 4)`         | Horizontal padding      |
+| `--stuic-tabbed-menu-padding-x`          | `calc(var(--spacing) * 3)`         | Horizontal padding      |
 | `--stuic-tabbed-menu-padding-y`          | `calc(var(--spacing) * 2)`         | Vertical padding        |
 | `--stuic-tabbed-menu-transition`         | `var(--stuic-transition)`          | Transition duration     |
 | `--stuic-tabbed-menu-font-weight-active` | `var(--font-weight-medium)`        | Active tab font weight  |
-| `--stuic-tabbed-menu-item-max-width`     | `10rem`                            | Max width per tab item  |
+| `--stuic-tabbed-menu-item-max-width`     | `100%`                             | Max width per tab item  |
+| `--stuic-tabbed-menu-fade-size`          | `calc(var(--spacing) * 8)`         | Width of the end fade   |
 
 `--stuic-tabbed-menu-radius` rounds the top corners of a tab, and the left ones in a vertical
-bar. It is not declared: unset, the tabs take the shared `--stuic-radius`. In a vertical bar
-`--stuic-tabbed-menu-item-max-width` is the width of the column of tabs.
+bar. It is not declared: unset, the tabs take the shared `--stuic-radius`.
+
+`--stuic-tabbed-menu-padding-x` and `--stuic-tabbed-menu-item-max-width` are not declared
+either, because a vertical bar has other defaults: `calc(var(--spacing) * 4)` for the
+padding, and `10rem` for the max width, which is there the width of the column of tabs.
 
 ### Example Overrides
 

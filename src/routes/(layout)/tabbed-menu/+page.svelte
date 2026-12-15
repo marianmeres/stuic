@@ -41,6 +41,17 @@
 	let valueAnchor = $state<string | number>("one");
 	let anchorLog = $state("nothing yet");
 
+	// More than a phone has room for.
+	let valueMany = $state<string | number>("history");
+	const manyItems: TabbedMenuItem[] = [
+		{ id: "equipment", label: "Equipment" },
+		{ id: "people", label: "People and vehicles" },
+		{ id: "packing", label: "Packing" },
+		{ id: "documents", label: "Documents" },
+		{ id: "invoices", label: "Invoices" },
+		{ id: "history", label: "History" },
+	];
+
 	// Real links, whose plain click is handled here instead of followed.
 	const anchorItems: TabbedMenuItem[] = ["one", "two", "three"].map((id) => ({
 		id,
@@ -65,6 +76,36 @@
 	</section>
 
 	<section>
+		<h2 class="text-lg font-semibold mb-4">More Tabs Than Fit</h2>
+		<div class="max-w-[343px]">
+			<TabbedMenu
+				items={manyItems}
+				bind:value={valueMany}
+				class="border-b-4 border-b-(--stuic-tabbed-menu-border-active)"
+				data-testid="many"
+			/>
+		</div>
+		<p class="mt-2 text-sm opacity-70">
+			Selected: {valueMany}. The labels stay whole and the bar scrolls. An end with more
+			tabs beyond it fades out, and the selected tab is always brought into view.
+		</p>
+	</section>
+
+	<section>
+		<h2 class="text-lg font-semibold mb-4">Equal Widths</h2>
+		<TabbedMenu
+			items={basicItems}
+			bind:value={value1}
+			classItem="flex-1"
+			class="border-b-4 border-b-(--stuic-tabbed-menu-border-active)"
+		/>
+		<p class="mt-2 text-sm opacity-70">
+			<code>classItem="flex-1"</code>: the tabs share the width of the bar. A label that
+			does not fit its share is cut.
+		</p>
+	</section>
+
+	<section>
 		<h2 class="text-lg font-semibold mb-4">With Disabled Tab</h2>
 		<TabbedMenu items={itemsWithDisabled} bind:value={value2} />
 		<p class="mt-2 text-sm opacity-70">Selected: {value2}</p>
@@ -76,7 +117,7 @@
 			items={shortItems}
 			bind:value={valueShort}
 			class="inline-flex rounded-full p-1 bg-(--stuic-color-surface) w-full"
-			classItem="max-w-none"
+			classItem="flex-1"
 			classButton="border-0 rounded-full bg-transparent"
 			classButtonActive="bg-(--stuic-color-primary) text-(--stuic-color-primary-foreground)"
 		/>
