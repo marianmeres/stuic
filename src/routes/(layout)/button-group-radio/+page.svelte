@@ -44,6 +44,24 @@
 
 	<Button>after</Button>
 
+	<h3 class="mt-8 font-semibold">More options than fit on one line</h3>
+	<ButtonGroupRadio
+		options={[
+			"(any)",
+			"Draft",
+			"Planned",
+			"Confirmed",
+			"Packing",
+			"Out",
+			"Returned",
+			"Closed",
+			"Cancelled",
+		]}
+		size="sm"
+		class="max-w-md"
+		aria-label="Status"
+	/>
+
 	<h3 class="mt-8 font-semibold">Pricing toggle style</h3>
 	<ButtonGroupRadio
 		options={["Monthly", "Annual"]}

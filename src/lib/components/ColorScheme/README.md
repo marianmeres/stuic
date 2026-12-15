@@ -69,7 +69,7 @@ Variants:
 />
 ```
 
-Icon-only segments are squares — circles under the group's default pill radius, rounded squares under a smaller one. They take the group's _vertical_ button padding on all sides and hold their width to `--stuic-button-group-button-min-height`; `--stuic-button-group-button-padding-x` only applies with `showLabels`.
+Icon-only segments are squares — circles under the group's default pill radius, rounded squares under a smaller one. They take the group's _vertical_ button padding on all sides and hold their width to `--stuic-button-group-button-min-height`; `--stuic-button-group-button-padding-x` only applies with `showLabels`. They always stay on one line; with `showLabels` the segments wrap when they do not fit, as in any `ButtonGroupRadio`.
 
 ## Props
 

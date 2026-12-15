@@ -1,6 +1,6 @@
 /* ============================================================================
    BUTTON GROUP RADIO COMPONENT TOKENS
-   Override globally: :root { --stuic-button-group-radius: 0; }
+   Override globally: :root { --stuic-button-group-radius: 0px; }
    Override locally:  <ButtonGroupRadio style="--stuic-button-group-radius: 9999px;">
    ============================================================================ */
 
@@ -48,6 +48,10 @@
 	.stuic-button-group {
 		/* Layout */
 		display: inline-flex;
+		/* Options that do not fit on one line take another one, inside the group. Not held
+		   to one line beside content that can shrink: `min-width: fit-content` would do
+		   that, but it overrides a narrower `max-width` and overflows nested toolbars. */
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--stuic-button-group-gap);
@@ -57,7 +61,15 @@
 		padding: var(--stuic-button-group-padding-y) var(--stuic-button-group-padding-x);
 		border-width: var(--stuic-button-group-border-width, var(--stuic-border-width));
 		border-style: solid;
-		border-radius: var(--stuic-button-group-radius, var(--stuic-radius-button));
+		/* Capped a little above half of one row's height, so one row is still a full pill,
+		   and a wrapped group is not an oval that cuts across its options. From the button
+		   height alone: a unitless 0 in the padding or the border width (both in use) would
+		   make a sum here invalid, and the corners square. The floor is for a min-height
+		   set below what the button's text and padding take anyway. */
+		border-radius: min(
+			var(--stuic-button-group-radius, var(--stuic-radius-button)),
+			max(1.25rem, var(--stuic-button-group-button-min-height) * 0.65)
+		);
 
 		/* Colors */
 		background: var(--stuic-button-group-bg);

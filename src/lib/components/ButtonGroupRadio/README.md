@@ -154,6 +154,28 @@ group wired to the `ColorScheme` runtime.
 />
 ```
 
+## Wrapping
+
+Options that do not fit on one line continue on the next one, inside the group, so a group
+with many options is never wider than its parent. (A single label wider than the whole group
+still overflows: labels do not break.)
+
+In a flex row the group also gives way to content beside it that can shrink, such as a long
+heading, and may wrap there although the row has room for it on one line. `flex-nowrap` keeps
+it on one line, whatever the width:
+
+```svelte
+<div class="flex items-center gap-4">
+	<h1>A long heading that wraps instead of the group</h1>
+	<ButtonGroupRadio options={["Day", "Week", "Month"]} class="w-auto flex-nowrap" />
+</div>
+```
+
+The container's corner radius is capped a little above half of one row's height, so that one
+row is a full pill under the default `9999px` and a wrapped group is a rounded box. The cap
+follows `--stuic-button-group-button-min-height`: for options taller than the default (two
+lines of text, an icon above a label), raise that token and the pill is full again.
+
 ## Keyboard Navigation
 
 - **Arrow Left/Up**: Select previous option
@@ -169,7 +191,7 @@ or a `style` prop override both work, but the `var(--token, <fallback>)` fallbac
 
 | Variable                                 | Default                   | Description                                    |
 | ---------------------------------------- | ------------------------- | ---------------------------------------------- |
-| `--stuic-button-group-radius`            | `9999px`                  | Border radius for container and buttons (pill) |
+| `--stuic-button-group-radius`            | `9999px`                  | Corner radius, capped on the container (below) |
 | `--stuic-button-group-padding-x`         | `4px`                     | Container horizontal padding                   |
 | `--stuic-button-group-padding-y`         | `3px`                     | Container vertical padding                     |
 | `--stuic-button-group-gap`               | `0.25rem`                 | Gap between buttons                            |
@@ -180,6 +202,10 @@ or a `style` prop override both work, but the `var(--token, <fallback>)` fallbac
 | `--stuic-button-group-button-padding-y`  | `0.375rem`                | Button vertical padding                        |
 | `--stuic-button-group-button-min-height` | `2.25rem`                 | Button min height (36px)                       |
 | `--stuic-button-group-transition`        | `var(--stuic-transition)` | Transition duration (not declared — fallback)  |
+
+`--stuic-button-group-radius` has to be one length or percentage, not a value per corner,
+and `--stuic-button-group-button-min-height` a length with a unit (`0px`, not `0`): the
+container's radius is calculated from the two (see [Wrapping](#wrapping)).
 
 `--stuic-button-group-transition` is the one exception: it is _not_ declared, so it resolves
 through its usage-site fallback to `--stuic-transition`.
@@ -224,7 +250,7 @@ Because the size variants declare these on the container itself, they beat the i
 ```css
 /* Global override */
 :root {
-	--stuic-button-group-radius: 0;
+	--stuic-button-group-radius: 0px;
 	--stuic-button-group-button-bg-active: var(--stuic-color-accent);
 	--stuic-button-group-button-text-active: var(--stuic-color-accent-foreground);
 }
