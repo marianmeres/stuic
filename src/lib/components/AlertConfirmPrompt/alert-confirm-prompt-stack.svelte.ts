@@ -61,7 +61,7 @@ export interface AlertConfirmPromptObj extends Record<string, any> {
 	promptFieldProps?: any;
 	// visuals
 	variant: AlertConfirmPromptVariant;
-	iconFn: (() => string) | boolean; // true means default
+	iconFn: (() => string) | boolean; // true: the variant's default icon, false: no icon
 
 	// class?: Partial<AlertConfirmPromptKnownClasses>;
 	forceAsHtml?: boolean;

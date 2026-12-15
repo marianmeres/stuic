@@ -482,3 +482,57 @@ test("CLASS: per dialog button classes are merged on top of the component props"
 	await expect.element(ok).toHaveClass("min-w-48");
 	await expect.element(ok).not.toHaveClass("min-w-24");
 });
+
+// ---------------------------------------------------------------- ICON
+
+// The icon is rendered via {@html} into a `.icon-box` div that exists only when there
+// is markup to show, so its presence is asserted on that class.
+const iconBox = (screen: { container: HTMLElement }) =>
+	screen.container.ownerDocument.querySelector(".stuic-acp .icon-box");
+
+test("ICON: the default (iconFn true) renders the variant's icon box", async () => {
+	const acp = new AlertConfirmPromptStack();
+	const screen = await render(AlertConfirmPrompt, { acp });
+
+	acp.alert({ title: "Hello", variant: "error" });
+	flushSync();
+
+	await expect.element(screen.getByRole("dialog")).toBeInTheDocument();
+	await expect.poll(() => iconBox(screen)?.querySelector("svg")).toBeTruthy();
+});
+
+// `false` used to reach `fn?.()`, which throws on a non-nullish non-function, so the
+// dialog never opened.
+test("ICON: iconFn false opens the dialog without an icon box", async () => {
+	const acp = new AlertConfirmPromptStack();
+	const screen = await render(AlertConfirmPrompt, { acp });
+
+	acp.alert({ title: "Hello", content: "No icon here", iconFn: false });
+	flushSync();
+
+	await expect.element(screen.getByRole("dialog")).toBeInTheDocument();
+	await expect.element(screen.getByText("No icon here")).toBeInTheDocument();
+	expect(iconBox(screen)).toBeNull();
+});
+
+test("ICON: iconFn false as the stack default hides every dialog's icon", async () => {
+	const acp = new AlertConfirmPromptStack({ iconFn: false });
+	const screen = await render(AlertConfirmPrompt, { acp });
+
+	acp.confirm(() => {}, { title: "Proceed?", content: "Still no icon" });
+	flushSync();
+
+	await expect.element(screen.getByText("Still no icon")).toBeInTheDocument();
+	expect(iconBox(screen)).toBeNull();
+});
+
+test("ICON: a custom iconFn renders its markup", async () => {
+	const acp = new AlertConfirmPromptStack();
+	const screen = await render(AlertConfirmPrompt, { acp });
+
+	acp.alert({ title: "Hello", iconFn: () => `<i data-testid="custom-icon"></i>` });
+	flushSync();
+
+	await expect.element(screen.getByTestId("custom-icon")).toBeInTheDocument();
+	expect(iconBox(screen)?.querySelector("[data-testid=custom-icon]")).toBeTruthy();
+});

@@ -26,11 +26,11 @@ A modern, customizable replacement for native browser `alert()`, `confirm()`, an
 
 ### Constructor Options
 
-| Option        | Type                        | Default    | Description                               |
-| ------------- | --------------------------- | ---------- | ----------------------------------------- |
-| `labelOk`     | `THC`                       | `"OK"`     | Default OK button label                   |
-| `labelCancel` | `THC`                       | `"Cancel"` | Default Cancel button label               |
-| `iconFn`      | `(() => string) \| boolean` | `true`     | Icon function or `true` for default icons |
+| Option        | Type                        | Default    | Description                       |
+| ------------- | --------------------------- | ---------- | --------------------------------- |
+| `labelOk`     | `THC`                       | `"OK"`     | Default OK button label           |
+| `labelCancel` | `THC`                       | `"Cancel"` | Default Cancel button label       |
+| `iconFn`      | `(() => string) \| boolean` | `true`     | Default `iconFn` for every dialog |
 
 ### Methods
 
@@ -77,6 +77,7 @@ wrappers (`createAlert`, `createConfirm`, `createPrompt`) below; they shift for 
 | `title`                                                                       | `THC`                                      | Dialog title                                                                                    |
 | `content`                                                                     | `THC`                                      | Dialog message/content                                                                          |
 | `variant`                                                                     | `"info" \| "success" \| "warn" \| "error"` | Visual style (for confirm/prompt, `"warn"` also renders the OK button as `destructive`)         |
+| `iconFn`                                                                      | `(() => string) \| boolean`                | Icon: a function returning SVG markup, `true` for the variant's default icon, `false` for none  |
 | `value`                                                                       | `any`                                      | Initial value for prompt                                                                        |
 | `labelOk`                                                                     | `THC`                                      | Custom OK button label                                                                          |
 | `labelCancel`                                                                 | `THC`                                      | Custom Cancel button label                                                                      |

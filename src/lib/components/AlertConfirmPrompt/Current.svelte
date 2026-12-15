@@ -111,12 +111,11 @@
 
 	let _intentButtonCustom = $derived(current?.intentButtonCustom ?? intentButtonCustom);
 
+	// `true` picks the variant's default icon; anything else that is not a function
+	// (`false`) means no icon. `fn?.()` is not enough: it skips only null/undefined.
 	let iconHtml = $derived.by(() => {
-		let fn = current.iconFn as any;
-		if (current.iconFn === true) {
-			fn = defaultIcons[current.variant];
-		}
-		return fn?.();
+		const fn = current.iconFn === true ? defaultIcons[current.variant] : current.iconFn;
+		return isFn(fn) ? (fn as () => string | undefined)() : undefined;
 	});
 
 	let CmpButtonOk = $derived(current.CmpButtonOk ?? Button);
