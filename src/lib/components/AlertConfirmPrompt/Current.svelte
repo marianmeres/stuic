@@ -189,14 +189,7 @@
 			</div>
 		{/if}
 		<div class={twMerge("content-box", _classContentBox, classContentBox)}>
-			<h1
-				class={twMerge(
-					"title",
-					_classTitle,
-					typeof iconHtml === "function" && "pt-2",
-					classTitle
-				)}
-			>
+			<h1 class={twMerge("title", _classTitle, classTitle)}>
 				<Thc thc={current.title} {forceAsHtml} />
 			</h1>
 
