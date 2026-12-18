@@ -306,23 +306,44 @@ Styled list item with interactive states.
 
 ### Form Fields
 
-All form fields share common props:
+The `Field*` inputs below share these props, apart from `FieldCheckbox` and `FieldRadios` (see
+after the table):
 
-| Prop       | Type      | Default     | Description        |
-| ---------- | --------- | ----------- | ------------------ |
-| `label`    | `string`  | `undefined` | Field label        |
-| `error`    | `string`  | `undefined` | Error message      |
-| `hint`     | `string`  | `undefined` | Help text          |
-| `required` | `boolean` | `false`     | Required indicator |
+| Prop                  | Type                         | Default    | Description                                        |
+| --------------------- | ---------------------------- | ---------- | -------------------------------------------------- |
+| `label`               | `Snippet \| THC`             | —          | Visible field label                                |
+| `description`         | `Snippet \| THC`             | —          | Help text below the control                        |
+| `required`            | `boolean`                    | `false`    | Required (marks the label with `*`)                |
+| `disabled`            | `boolean`                    | `false`    | Disables the field                                 |
+| `validate`            | `boolean \| ValidateOptions` | on         | `false` turns validation off; an object tunes it   |
+| `renderSize`          | `"sm" \| "md" \| "lg"`       | `"md"`     | Visual size                                        |
+| `labelLeft`           | `boolean`                    | `false`    | Label left of the control (see below)              |
+| `labelLeftWidth`      | `"normal" \| "wide"`         | `"normal"` | Width of the left label column                     |
+| `labelLeftBreakpoint` | `number`                     | `480`      | Field width (px) from which the label goes left    |
+| `labelAfter`          | `Snippet \| THC`             | —          | Content after the label                            |
+| `below`               | `Snippet \| THC`             | —          | Content below the whole field                      |
+| `id`                  | `string`                     | generated  | Id of the control                                  |
+| `class`, `style`      | `string`                     | —          | Classes and inline style of the `.stuic-input` box |
+
+Plus the nine `InputWrapClassProps` (`classLabel`, `classLabelBox`, `classInputBox`, …). There
+is no `error` or `hint` prop: a validation message comes from `validate` (its `customValidator`,
+or the browser's constraint message), and help text is `description`. A non-zero
+`labelLeftBreakpoint` overrides `labelLeft`, so by default the label goes left from 480px of
+field width; pass `labelLeftBreakpoint={0}` to let `labelLeft` decide. A field without a `label`
+never gets the left layout. `FieldCheckbox` takes `label`, `description`, `required`, `disabled`,
+`validate`, `renderSize`, `id`, `class` and `style`, but no `labelLeft*`; `FieldRadios`
+labels each option rather than the group.
 
 #### `FieldInput`
 
-Text input field with label, error, and hint support.
+Single-line input of any `type`. `inputBefore` / `inputAfter` / `inputBelow` render inside the
+input card; other attributes go to the `<input>`.
 
-| Prop    | Type     | Default  | Description          |
-| ------- | -------- | -------- | -------------------- |
-| `value` | `string` | `""`     | Bindable input value |
-| `type`  | `string` | `"text"` | Input type           |
+| Prop      | Type               | Default  | Description                      |
+| --------- | ------------------ | -------- | -------------------------------- |
+| `value`   | `string \| number` | —        | Bindable input value             |
+| `type`    | `string`           | `"text"` | Input type                       |
+| `useTrim` | `boolean`          | `true`   | Trim surrounding space on change |
 
 ```svelte
 <FieldInput bind:value={name} label="Name" required />
@@ -448,10 +469,10 @@ Multi-line text input.
 
 Dropdown select field.
 
-| Prop      | Type                      | Default | Description             |
-| --------- | ------------------------- | ------- | ----------------------- |
-| `value`   | `string`                  | `""`    | Bindable selected value |
-| `options` | `Array<{ value, label }>` | `[]`    | Select options          |
+| Prop      | Type                              | Default | Description                                   |
+| --------- | --------------------------------- | ------- | --------------------------------------------- |
+| `value`   | `string \| number`                | —       | Bindable selected value                       |
+| `options` | `(string \| FieldSelectOption)[]` | —       | `{ label, value?, optgroup? }` or bare labels |
 
 #### `FieldCheckbox`
 
