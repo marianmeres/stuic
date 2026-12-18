@@ -120,3 +120,50 @@ test("passes through arbitrary input attributes via ...rest (e.g. placeholder)",
 		.element(screen.getByLabelText("Search"))
 		.toHaveAttribute("placeholder", "Type here");
 });
+
+// The left-label layout puts the label box beside the input box, so it needs a label.
+// Without one it must stay off entirely: the label box's `mt-2` on an empty, zero-height
+// box only pushed the input card 8px down. `labelLeftBreakpoint: 0` lets `labelLeft`
+// decide, so these do not depend on the rendered width (the layout file measures that).
+const classesOf = (root: Element, sel: string) => [...root.querySelector(sel)!.classList];
+
+for (const [name, props] of [
+	["no label", {}],
+	["labelAfter only", { labelAfter: "hint" }],
+] as const) {
+	test(`labelLeft with ${name} keeps the stacked label box (no left, no mt-2)`, async () => {
+		const screen = await render(FieldInput, {
+			"aria-label": "Search",
+			labelLeft: true,
+			labelLeftBreakpoint: 0,
+			...props,
+		});
+		const c = screen.container;
+		expect(classesOf(c, ".label-box")).not.toContain("left");
+		expect(classesOf(c, ".label-box")).not.toContain("mt-2");
+		expect(classesOf(c, ".label-box")).toContain("items-end");
+		expect(classesOf(c, ".stuic-input")).not.toContain("flex");
+	});
+}
+
+for (const [width, wrapCls, inputCls] of [
+	["normal", "width-normal", "flex-3"],
+	["wide", "width-wide", "flex-2"],
+] as const) {
+	test(`labelLeft with a label keeps the left layout (labelLeftWidth ${width})`, async () => {
+		const screen = await render(FieldInput, {
+			label: "Name",
+			labelLeft: true,
+			labelLeftWidth: width,
+			labelLeftBreakpoint: 0,
+		});
+		const c = screen.container;
+		expect(classesOf(c, ".label-box")).toEqual(
+			expect.arrayContaining(["left", "items-start", "mt-2"])
+		);
+		expect(classesOf(c, ".stuic-input")).toEqual(
+			expect.arrayContaining(["flex", wrapCls])
+		);
+		expect(classesOf(c, ".input-box")).toContain(inputCls);
+	});
+}

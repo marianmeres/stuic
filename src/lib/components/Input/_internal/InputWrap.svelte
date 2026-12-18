@@ -54,7 +54,7 @@
 		//
 		labelLeft = false,
 		labelLeftWidth = "normal",
-		// non-zere value has priority over `labelLeft`
+		// non-zero value has priority over `labelLeft`
 		labelLeftBreakpoint = 480,
 		//
 		classLabel,
@@ -83,6 +83,10 @@
 	});
 
 	let hasLabel = $derived(isTHCNotEmpty(label));
+	// The left layout puts the label box beside the input box, so it needs a label. Every
+	// part of it reads this one condition: without a label, the label box's `mt-2` alone
+	// would push the input card 8px down (the breakpoint turns `labelLeft` on by default).
+	let isLabelLeft = $derived(hasLabel && labelLeft);
 </script>
 
 {#snippet snippetOrThc({ id, value }: { id: string; value?: SnippetWithId | THC })}
@@ -99,9 +103,9 @@
 		"mb-8",
 		invalid && "invalid",
 		disabled && "disabled",
-		hasLabel && labelLeft && "flex",
-		hasLabel && labelLeft && labelLeftWidth === "normal" && "width-normal",
-		hasLabel && labelLeft && labelLeftWidth === "wide" && "width-wide",
+		isLabelLeft && "flex",
+		isLabelLeft && labelLeftWidth === "normal" && "width-normal",
+		isLabelLeft && labelLeftWidth === "wide" && "width-wide",
 		classProp
 	)}
 	data-size={size}
@@ -112,7 +116,7 @@
 		class={twMerge(
 			"label-box",
 			"flex flex-1",
-			labelLeft ? "left items-start mt-2" : "items-end",
+			isLabelLeft ? "left items-start mt-2" : "items-end",
 			classLabelBox
 		)}
 	>
@@ -140,8 +144,8 @@
 	<div
 		class={twMerge(
 			"input-box min-w-0",
-			hasLabel && labelLeft && labelLeftWidth === "normal" && "flex-3",
-			hasLabel && labelLeft && labelLeftWidth === "wide" && "flex-2",
+			isLabelLeft && labelLeftWidth === "normal" && "flex-3",
+			isLabelLeft && labelLeftWidth === "wide" && "flex-2",
 			classInputBox
 		)}
 	>

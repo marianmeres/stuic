@@ -264,6 +264,19 @@ For aggregation across many fields, see
 
 ---
 
+## Field label layout (`labelLeft*`)
+
+Every `InputWrap`-based `Field*` takes `labelLeft`, `labelLeftWidth` (`"normal" | "wide"`) and
+`labelLeftBreakpoint` (default `480`). A non-zero breakpoint **overrides** `labelLeft`: the label
+goes left when the field itself is at least that wide, and above the input when narrower. So the
+effective default is "left from 480px", not `labelLeft={false}`; pass `labelLeftBreakpoint={0}`
+to make `labelLeft` decide (the bundled forms do). The whole left layout (`.stuic-input` `flex`,
+the label box's `left items-start mt-2`, the input box's `flex-3` / `flex-2`) is gated on a
+non-empty `label`, so an unlabelled field never gets it: its input card starts at the field's
+top at any width. `FieldCheckbox` and the radio rows render their own label box.
+
+---
+
 ## LoginForm
 
 Standalone login form with optional modal variant. Supports social logins, forgot password, remember me, client+server validation, i18n, and notifications integration.

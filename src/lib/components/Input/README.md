@@ -40,12 +40,19 @@ A comprehensive form input system with multiple field components, validation sup
 | `required`       | `boolean`                    | `false`    | Mark as required             |
 | `disabled`       | `boolean`                    | `false`    | Disable field                |
 | `validate`       | `boolean \| ValidateOptions` | -          | Enable validation            |
-| `labelLeft`      | `boolean`                    | `false`    | Position label on left       |
+| `labelLeft`      | `boolean`                    | `false`    | Label on left (see below)    |
 | `labelLeftWidth` | `"normal" \| "wide"`         | `"normal"` | Left label width             |
 | `useTrim`        | `boolean`                    | `true`     | Auto-trim whitespace         |
 | `class`          | `string`                     | -          | Container CSS                |
 | `classInput`     | `string`                     | -          | Input element CSS            |
 | `classLabel`     | `string`                     | -          | Label CSS                    |
+
+`labelLeftBreakpoint` (`number`, default `480`) decides where the label sits from the field's
+own width: on the left of the input when the field is at least that many pixels wide, above
+it when narrower. A non-zero breakpoint overrides `labelLeft`, so by default a field is
+left-labelled from 480px whatever `labelLeft` says. Pass `labelLeftBreakpoint={0}` to let
+`labelLeft` decide. A field without a `label` never gets the left layout: its input
+starts at the top of the field at any width.
 
 ## Slot Props
 
@@ -272,7 +279,11 @@ for display elsewhere.
 ### Left-aligned Label
 
 ```svelte
-<FieldInput label="Username" bind:value={username} labelLeft labelLeftWidth="wide" />
+<!-- left from 480px of field width (the default breakpoint), above the input when narrower -->
+<FieldInput label="Username" bind:value={username} labelLeftWidth="wide" />
+
+<!-- always left, at any width -->
+<FieldInput label="Username" bind:value={username} labelLeft labelLeftBreakpoint={0} />
 ```
 
 ### Key-Value Pairs
