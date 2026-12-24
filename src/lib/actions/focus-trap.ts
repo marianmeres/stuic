@@ -1,3 +1,12 @@
+import {
+	activeElementOf,
+	focusFirst,
+	focusFirstOf,
+	getFocusable,
+	getScrollers,
+	inTabOrder,
+} from "../utils/focusable.js";
+
 /**
  * Options for the focus trap action.
  */
@@ -8,6 +17,59 @@ export interface FocusTrapOptions {
 
 const defaults: FocusTrapOptions = { enabled: true, autoFocusFirst: true };
 
+// One reading of the options, for the setup and for every update.
+function resolve(options?: FocusTrapOptions) {
+	const merged = { ...defaults, ...(options ?? {}) };
+	return { enabled: merged.enabled !== false, autoFocusFirst: !!merged.autoFocusFirst };
+}
+
+const isRadio = (el: Element): el is HTMLInputElement =>
+	el instanceof HTMLInputElement && el.type === "radio";
+
+/** Radios of one group share one Tab stop. A radio with no `name` is a group by itself. */
+const inSameRadioGroup = (a: Element, b: Element): boolean =>
+	a !== b &&
+	isRadio(a) &&
+	isRadio(b) &&
+	!!a.name &&
+	a.name === b.name &&
+	a.form === b.form;
+
+/**
+ * Those of `controls` the Tab key can stop at when it is pressed on `active`. A radio
+ * group is one stop: the key leaves the group `active` is in, and in any other group it
+ * stops at the checked radio (at any of them when none is checked).
+ */
+function tabStops(controls: HTMLElement[], active: Element): HTMLElement[] {
+	return controls.filter((el) => {
+		if (!isRadio(el) || el === active) return true;
+		if (inSameRadioGroup(el, active)) return false;
+		return (
+			el.checked ||
+			!controls.some(
+				(other) => isRadio(other) && other.checked && inSameRadioGroup(el, other)
+			)
+		);
+	});
+}
+
+/** Those of `stops` that lie past `from` in the direction of travel, the nearest first. */
+function ahead(stops: HTMLElement[], from: Element, back: boolean): HTMLElement[] {
+	const i = stops.indexOf(from as HTMLElement);
+	let rest: HTMLElement[];
+	if (i >= 0) {
+		rest = back ? stops.slice(0, i) : stops.slice(i + 1);
+	} else {
+		// `from` is no stop itself (the container, an element with tabindex="-1"), so its
+		// place in the document decides. What it contains comes after it.
+		const side = back
+			? Node.DOCUMENT_POSITION_PRECEDING
+			: Node.DOCUMENT_POSITION_FOLLOWING;
+		rest = stops.filter((el) => from.compareDocumentPosition(el) & side);
+	}
+	return back ? rest.reverse() : rest;
+}
+
 /**
  * A Svelte action that traps keyboard focus within a container element.
  *
@@ -15,10 +77,20 @@ const defaults: FocusTrapOptions = { enabled: true, autoFocusFirst: true };
  * Useful for modals, dialogs, and other overlay components for accessibility compliance.
  *
  * Features:
- * - Auto-focuses the first focusable element on mount
+ * - Auto-focuses the first control on mount, and when the trap is switched on
  * - Respects tabindex ordering
- * - Handles dynamically added/removed elements via MutationObserver
- * - Excludes disabled elements and negative tabindexes
+ * - Looks at the content when the key is pressed, so content that is added, removed,
+ *   enabled, disabled, shown or hidden later needs nothing
+ * - Counts only controls that can take the focus: not a disabled, hidden or inert one,
+ *   and none with a negative tabindex
+ * - A radio group is one Tab stop, as it is for the browser
+ * - A scroll container with no control in it is not jumped over where the browser makes
+ *   it a Tab stop (Chromium does, so that the keyboard can scroll it)
+ * - Leaves a Tab alone that a control kept for itself (`event.preventDefault()`)
+ *
+ * The trap acts on the Tab key only, and only while the focus is inside the container.
+ * It does not hold the focus in a container with no control in it, and it does not bring
+ * the focus back from outside.
  *
  * @remarks
  * This action intentionally uses the Svelte-4-style `(node, options)` signature with an
@@ -48,116 +120,71 @@ const defaults: FocusTrapOptions = { enabled: true, autoFocusFirst: true };
  * ```
  */
 export function focusTrap(node: HTMLElement, options: FocusTrapOptions = {}) {
-	const merged = { ...defaults, ...(options ?? {}) };
-	let { enabled = true } = merged; // reassigned by the update hook below
-	const { autoFocusFirst } = merged;
+	let { enabled, autoFocusFirst } = resolve(options);
 
-	const focusableSelectors = [
-		"[contentEditable=true]",
-		//
-		"button:not([disabled])",
-		"input:not([disabled])",
-		"select:not([disabled])",
-		"textarea:not([disabled])",
-		//
-		"a[href]",
-		"area[href]",
-		"details",
-		"iframe",
-		// see more below on tabindexes
-		'[tabindex]:not([tabindex^="-"])',
-	].join(",");
+	// The key is handled on the container, and what is in it is looked at then: a list
+	// made earlier goes stale without a child being added or removed (a button gets
+	// enabled, a section gets hidden, the content grows and starts to scroll).
+	function onKeydown(e: KeyboardEvent): void {
+		if (!enabled) return;
+		if (e.key !== "Tab" && e.code !== "Tab") return;
+		// A control kept this Tab for itself (the `typeahead` action does, to accept its
+		// suggestion): the browser moves nothing.
+		if (e.defaultPrevented) return;
 
-	let first: HTMLElement;
-	let last: HTMLElement;
+		const active = activeElementOf(node);
+		if (!active || !node.contains(active)) return;
+		const back = e.shiftKey;
 
-	// When the first element is selected, shift+tab pressed, jump to the last selectable item.
-	function onFirstElemKeydown(e: KeyboardEvent): void {
-		if (e.shiftKey && e.code === "Tab") {
-			e.preventDefault();
-			last.focus();
-		}
+		// Nothing in here is known to take the Tab key, so there is nothing to hold the
+		// focus on. Something may take it all the same (a custom element with controls in
+		// its shadow tree), and must stay reachable.
+		const controls = getFocusable(node);
+		if (!controls.length) return;
+
+		// A control lies ahead: the browser's own move stays inside. The usual case.
+		const stops = tabStops(controls, active);
+		if (ahead(stops, active, back).length) return;
+
+		// Past the last control (or before the first). A scroll container with no control
+		// in it may still lie ahead, and is a Tab stop in Chromium.
+		const scrollers = getScrollers(node);
+		const all = inTabOrder([
+			...stops,
+			...scrollers.filter((el) => !controls.some((control) => el.contains(control))),
+		]);
+
+		// Not from a place this trap does not know, though. A custom element may have Tab
+		// stops of its own in its shadow tree, and the browser alone knows whether one of
+		// them is left.
+		const known =
+			active === node ||
+			all.includes(active as HTMLElement) ||
+			scrollers.includes(active as HTMLElement) ||
+			(active.getAttribute("tabindex") || "").startsWith("-");
+		if (!known) return;
+
+		// Around to the other end. Whether a scroll container takes the focus is for the
+		// browser to say, so each stop is tried in turn.
+		e.preventDefault();
+		focusFirstOf([...ahead(all, active, back), ...(back ? [...all].reverse() : all)]);
 	}
 
-	// When the last item selected, tab pressed, jump to the first selectable item.
-	function onLastElemKeydown(e: KeyboardEvent): void {
-		if (!e.shiftKey && e.code === "Tab") {
-			e.preventDefault();
-			first.focus();
-		}
-	}
+	node.addEventListener("keydown", onKeydown);
 
-	const queryElements = (fromObserver: boolean) => {
-		if (enabled === false) return;
-
-		let maxTabindex = 0;
-
-		const focusable: HTMLElement[] = (
-			[...node.querySelectorAll(focusableSelectors)] as HTMLElement[]
-		)
-			// filter negative tabindexes (afaik there is no :not([disabled] OR [tabindex^="-"]))
-			.filter((e: HTMLElement) => {
-				// reusing loop for a side job here... see sort below
-				maxTabindex = Math.max(maxTabindex, parseInt(e.getAttribute("tabindex") || "0"));
-				//
-				if (e.getAttribute("disabled") === "") return false;
-				if ((e.getAttribute("tabindex") || "").startsWith("-")) return false;
-				return true;
-			})
-			// important to sort by tabindex, so the first/last will work as expected
-			// but must increase zero to max + 1 first, because browsers focus zeros as last...
-			// https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/tabindex
-			.sort((e1: HTMLElement, e2: HTMLElement) => {
-				const a = parseInt(e1.getAttribute("tabindex") || "0") || maxTabindex + 1;
-				const b = parseInt(e2.getAttribute("tabindex") || "0") || maxTabindex + 1;
-				return a - b;
-			});
-
-		if (focusable.length) {
-			first = focusable[0];
-			last = focusable[focusable.length - 1];
-
-			// Auto-focus first focusable element only when not called from observer
-			if (!fromObserver && autoFocusFirst) first.focus();
-
-			// Listen for keydown on first & last element
-			first.addEventListener("keydown", onFirstElemKeydown);
-			last.addEventListener("keydown", onLastElemKeydown);
-		}
-	};
-
-	queryElements(false);
-
-	function cleanup(): void {
-		if (first) first.removeEventListener("keydown", onFirstElemKeydown);
-		if (last) last.removeEventListener("keydown", onLastElemKeydown);
-	}
-
-	// When children of node are changed (added or removed)
-	const observer = new MutationObserver(
-		(mutations: MutationRecord[], observer: MutationObserver) => {
-			if (mutations.length) {
-				cleanup();
-				queryElements(true);
-			}
-			return observer;
-		}
-	);
-	observer.observe(node, { childList: true, subtree: true });
+	if (enabled && autoFocusFirst) focusFirst(node);
 
 	// Lifecycle
 	return {
 		update(options: FocusTrapOptions = {}) {
-			enabled = !!options?.enabled;
-			if (enabled) {
-				queryElements(false);
-			} else {
-				cleanup();
-			}
+			const was = enabled;
+			({ enabled, autoFocusFirst } = resolve(options));
+			// Switched on: as on mount. Not on any other change, which would take the
+			// focus away from where the person is.
+			if (enabled && !was && autoFocusFirst) focusFirst(node);
 		},
 		destroy() {
-			cleanup();
-			observer.disconnect();
+			node.removeEventListener("keydown", onKeydown);
 		},
 	};
 }
