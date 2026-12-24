@@ -5,12 +5,13 @@ import Modal from "./Modal.svelte";
 
 // Modal wraps ModalDialog (native <dialog>). It exposes a bindable `visible` prop:
 // rendering with visible:true triggers the internal $effect -> modalDialog.open(),
-// which itself does waitForNextRepaint().then(() => dialog.showModal()). The open is
+// which itself does tick().then(() => dialog.showModal()). The open is
 // therefore ASYNCHRONOUS — every presence assertion goes through expect.element's
 // retry loop, never a synchronous read. `children` is a required Snippet.
 //
-// A snippet that renders a real <button> gives the focus trap (use:focusTrap on the
-// <dialog>, autoFocusFirst=true) a target to land on, so we can assert focus too.
+// A snippet that renders a real <button> gives showModal() a control to focus, so we
+// can assert focus too. A body that scrolls is in Modal.focus.svelte.test.ts, and
+// `visible` written from outside (false closes) in Modal.visible.svelte.test.ts.
 const button = (label: string) =>
 	createRawSnippet(() => ({ render: () => `<button>${label}</button>` }));
 
@@ -21,7 +22,7 @@ const text = (s: string) =>
 test("visible:true opens the dialog asynchronously and renders children", async () => {
 	const screen = await render(Modal, { visible: true, children: button("Go") });
 	const dialog = screen.getByRole("dialog");
-	// expect.element retries absorb the waitForNextRepaint().then(showModal) delay.
+	// expect.element retries absorb the tick().then(showModal) delay.
 	await expect.element(dialog).toBeInTheDocument();
 	// The .stuic-modal box renders inside the dialog...
 	expect(screen.container.querySelector(".stuic-modal")).not.toBeNull();
@@ -29,10 +30,10 @@ test("visible:true opens the dialog asynchronously and renders children", async 
 	await expect.element(screen.getByRole("button", { name: "Go" })).toBeInTheDocument();
 });
 
-test("focus trap moves focus to the first focusable child once open", async () => {
+test("the first focusable child has the focus once open", async () => {
 	const screen = await render(Modal, { visible: true, children: button("Go") });
 	await expect.element(screen.getByRole("dialog")).toBeInTheDocument();
-	// use:focusTrap with autoFocusFirst auto-focuses the first focusable descendant.
+	// showModal() focuses the first focusable descendant.
 	await expect.element(screen.getByRole("button", { name: "Go" })).toHaveFocus();
 });
 

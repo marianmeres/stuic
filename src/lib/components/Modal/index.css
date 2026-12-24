@@ -10,6 +10,10 @@
 	--stuic-modal-text: var(--stuic-color-foreground);
 
 	/* Border radius (desktop only - mobile is fullscreen) */
+
+	/* Focus ring of the body, which is a Tab stop while it scrolls and holds no control */
+	--stuic-modal-ring-width: 3px;
+	--stuic-modal-ring-color: var(--stuic-color-ring);
 }
 
 @layer components {
@@ -26,6 +30,14 @@
 	/* Thin scrollbar for main content area */
 	.stuic-modal .main {
 		scrollbar-width: thin;
+	}
+
+	/* The body is a Tab stop while it scrolls and holds no control, so that the
+	   keyboard can scroll it. The ring is drawn inside: the modal clips what is
+	   outside its box. */
+	.stuic-modal > .main:focus-visible {
+		outline: var(--stuic-modal-ring-width) solid var(--stuic-modal-ring-color);
+		outline-offset: calc(-1 * var(--stuic-modal-ring-width));
 	}
 
 	/* ============================================================================

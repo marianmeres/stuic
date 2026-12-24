@@ -11,6 +11,10 @@
 	export type EscapeVeto = void | boolean | Promise<void | boolean>;
 
 	export interface Props {
+		/**
+		 * Bindable. `true` opens the modal and `false` closes it; it also turns `false`
+		 * when the modal closes on its own (`close()`, Escape, a click outside).
+		 */
 		visible?: boolean;
 		children: Snippet;
 		header?: Snippet;
@@ -43,6 +47,7 @@
 
 <script lang="ts">
 	import ModalDialog from "../ModalDialog/ModalDialog.svelte";
+	import { keyboardScrollable } from "../../utils/keyboard-scrollable.js";
 	import { twMerge } from "../../utils/tw-merge.js";
 
 	let {
@@ -83,11 +88,14 @@
 		return modalDialog.visibility();
 	}
 
-	// Sync visible prop with ModalDialog - when visible becomes true externally, open the dialog
+	// Sync the `visible` prop with ModalDialog, both ways: `true` from outside opens the
+	// dialog, `false` closes it. A close that starts inside (`close()`, Escape, a click
+	// outside) sets `visible` to false in `handlePreClose`, while the dialog is still on
+	// its way out: the `close()` here is a no-op then (ModalDialog guards the re-entry).
 	$effect(() => {
-		if (visible && !modalDialog?.visibility().visible) {
-			modalDialog?.open();
-		}
+		const isOpen = modalDialog?.visibility().visible;
+		if (visible && !isOpen) modalDialog?.open();
+		else if (!visible && isOpen) modalDialog?.close();
 	});
 
 	function handlePreClose() {
@@ -147,8 +155,15 @@
 				is placed from ModalDialog's `.box`, which scrolls too: the body does not
 				clip it, and far down a long body it gives the dialog a second scrollbar
 				that scrolls the whole modal away. `classMain="static"` opts out.
+
+				`keyboardScrollable`: a body that scrolls and holds no control is a Tab stop,
+				so that the keyboard can scroll it. Chromium does that on its own, WebKit
+				does not.
 			-->
-			<div class={twMerge("main relative overflow-auto flex-1", classMain)}>
+			<div
+				class={twMerge("main relative overflow-auto flex-1", classMain)}
+				{@attach keyboardScrollable}
+			>
 				{@render children()}
 			</div>
 			{#if footer}

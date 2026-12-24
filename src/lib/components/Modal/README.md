@@ -80,6 +80,8 @@ A styled modal dialog with optional header and footer sections. Built on top of 
 
 ### With Visibility Binding
 
+`visible` works both ways: set it to `true` to open the modal and to `false` to close it. It also turns `false` when the modal closes on its own (`close()`, Escape, a click outside).
+
 ```svelte
 <script lang="ts">
 	let visible = $state(false);
@@ -87,8 +89,11 @@ A styled modal dialog with optional header and footer sections. Built on top of 
 
 <button onclick={() => (visible = true)}>Open</button>
 
-<Modal bind:visible onEscape={() => (visible = false)}>
-	<div class="p-6">Content</div>
+<Modal bind:visible>
+	<div class="p-6">
+		Content
+		<button onclick={() => (visible = false)}>Close</button>
+	</div>
 </Modal>
 ```
 
@@ -127,6 +132,14 @@ until the returned promise resolves, so you can await a confirm dialog.
 </Modal>
 ```
 
+## Focus
+
+When the modal opens, the focus goes to the control with `autofocus` if there is one, otherwise to the first control: in the header if it has one, else in the body, else in the footer. That holds when the body is long enough to scroll, where Chromium on its own would focus the scrolling body and not the field in it.
+
+A body that scrolls and has no control in it (a long text) is a control itself: while that holds it has `tabindex="0"`, so the keyboard can reach it and scroll it. It gets the focus when the modal opens, unless the header has a control, and it is a stop of the Tab key between the header's controls and the footer's. Chromium does this on its own; Safari does not, and there the text could not be scrolled without a pointer. The focus ring of the body is drawn inside it (`--stuic-modal-ring-width`, `--stuic-modal-ring-color`).
+
+When the modal closes, the focus returns to what opened it, also when it was opened by `visible = true`. See [ModalDialog](../ModalDialog/README.md#focus).
+
 ## Scrolling and positioned content
 
 The body (`.main`, where `children` render) is the modal's scroll container: the header and footer stay put and a long body scrolls between them. It is also `position: relative`, so it is the containing block of what is positioned inside it. An `absolute` element with no positioned ancestor of its own is placed from the body, clipped by it, and scrolls with its content. That includes visually hidden elements (`sr-only`, a `Honeypot`): placed from the dialog's outer box instead, one far down a long body gives the dialog a second scrollbar, and that one scrolls the whole modal out of view.
@@ -148,11 +161,13 @@ When the app runs installed/standalone (display-mode standalone or fullscreen) a
 
 Override to customize appearance:
 
-| Variable               | Default                            | Description                  |
-| ---------------------- | ---------------------------------- | ---------------------------- |
-| `--stuic-modal-bg`     | `--stuic-color-surface`            | Modal background color       |
-| `--stuic-modal-text`   | `--stuic-color-surface-foreground` | Modal text color             |
-| `--stuic-modal-radius` | `--radius-md`                      | Border radius (desktop only) |
+| Variable                   | Default                    | Description                             |
+| -------------------------- | -------------------------- | --------------------------------------- |
+| `--stuic-modal-bg`         | `--stuic-color-background` | Modal background color                  |
+| `--stuic-modal-text`       | `--stuic-color-foreground` | Modal text color                        |
+| `--stuic-modal-radius`     | `--stuic-radius-container` | Border radius (desktop only)            |
+| `--stuic-modal-ring-width` | `3px`                      | Focus ring of a body that is a Tab stop |
+| `--stuic-modal-ring-color` | `--stuic-color-ring`       | Its color                               |
 
 ### Customization Examples
 
