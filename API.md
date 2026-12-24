@@ -58,57 +58,88 @@ Page layout with header, sidebar, and content areas.
 
 #### `Modal`
 
-Overlay container with backdrop. Controlled programmatically.
+Modal with an optional header and footer around a scrolling body. Built on `ModalDialog` (native `<dialog>`): it has its backdrop, focus trap and scroll lock, and returns the focus to the opener on close.
 
-| Prop                   | Type      | Default | Description                  |
-| ---------------------- | --------- | ------- | ---------------------------- |
-| `open`                 | `boolean` | `false` | Bindable open state          |
-| `closeOnBackdropClick` | `boolean` | `true`  | Close when clicking backdrop |
-| `closeOnEscape`        | `boolean` | `true`  | Close on Escape key          |
+| Prop                  | Type                                                | Default | Description                                                        |
+| --------------------- | --------------------------------------------------- | ------- | ------------------------------------------------------------------ |
+| `visible`             | `boolean`                                           | `false` | Bindable. `true` opens the modal and `false` closes it             |
+| `onEscape`            | `() => void \| boolean \| Promise<void \| boolean>` | —       | Called on Escape. Return or resolve `false` to keep the modal open |
+| `noClickOutsideClose` | `boolean`                                           | `false` | Disable close on outside click                                     |
+| `noScrollLock`        | `boolean`                                           | `false` | Disable body scroll lock when open                                 |
+| `class`               | `string`                                            | —       | CSS class for the modal box                                        |
+| `classInner`          | `string`                                            | —       | CSS class for the container that sets the size                     |
+| `classHeader`         | `string`                                            | —       | CSS class for the header                                           |
+| `classMain`           | `string`                                            | —       | CSS class for the scrolling body                                   |
+| `classFooter`         | `string`                                            | —       | CSS class for the footer                                           |
+| `classDialog`         | `string`                                            | —       | CSS class for `ModalDialog`'s content box                          |
+| `labelledby`          | `string`                                            | —       | Element id for `aria-labelledby`                                   |
+| `describedby`         | `string`                                            | —       | Element id for `aria-describedby`                                  |
+| `el`                  | `HTMLDivElement`                                    | —       | Bindable reference to the size container                           |
+
+**Snippets:** `header`, `children` (the body), `footer`
+
+**Methods:** `open(openerOrEvent?)`, `close()`, `setOpener(el)`, `visibility()`
 
 ```svelte
-<Modal bind:open={isOpen}>
+<script lang="ts">
+	let modal: Modal;
+</script>
+
+<Button onclick={(e) => modal.open(e)}>Open</Button>
+
+<Modal bind:this={modal}>
 	{#snippet header()}<h2>Title</h2>{/snippet}
 	<p>Content</p>
-	{#snippet footer()}<Button onclick={() => (isOpen = false)}>Close</Button>{/snippet}
+	{#snippet footer()}<Button onclick={() => modal.close()}>Close</Button>{/snippet}
 </Modal>
 ```
 
 #### `ModalDialog`
 
-Pre-styled modal dialog with title and action buttons. Uses native `<dialog>` element with focus trap and backdrop.
+The unstyled base of `Modal`: a native `<dialog>` opened with `showModal()`, with a backdrop, a focus trap and scroll lock. The content and its layout are yours.
 
-| Prop                  | Type        | Default     | Description                                         |
-| --------------------- | ----------- | ----------- | --------------------------------------------------- |
-| `classDialog`         | `string`    | `undefined` | CSS class for the dialog element                    |
-| `noClickOutsideClose` | `boolean`   | `false`     | Disable close on outside click                      |
-| `noEscapeClose`       | `boolean`   | `false`     | Disable close on Escape key                         |
-| `noScrollLock`        | `boolean`   | `false`     | Disable body scroll lock when open                  |
-| `preEscapeClose`      | `() => any` | —           | Pre-close hook for Escape. Return false to prevent. |
-| `preClose`            | `() => any` | —           | Pre-close hook. Return false to prevent.            |
+| Prop                  | Type        | Default | Description                                         |
+| --------------------- | ----------- | ------- | --------------------------------------------------- |
+| `class`               | `string`    | —       | CSS class for the content box                       |
+| `classDialog`         | `string`    | —       | CSS class for the dialog element                    |
+| `type`                | `string`    | —       | Optional UI hint (set as `data-type`)               |
+| `noClickOutsideClose` | `boolean`   | `false` | Disable close on outside click                      |
+| `noEscapeClose`       | `boolean`   | `false` | Disable close on Escape key                         |
+| `noScrollLock`        | `boolean`   | `false` | Disable body scroll lock when open                  |
+| `noAutoFocus`         | `boolean`   | `false` | Focus the content box on open, not a control        |
+| `preEscapeClose`      | `() => any` | —       | Pre-close hook for Escape. Return false to prevent. |
+| `preClose`            | `() => any` | —       | Pre-close hook. Return false to prevent.            |
+| `ariaLabelledby`      | `string`    | —       | Element id for `aria-labelledby`                    |
+| `ariaDescribedby`     | `string`    | —       | Element id for `aria-describedby`                   |
 
-**Methods:** `open(openerOrEvent?)`, `close()`
+**Methods:** `open(openerOrEvent?)`, `close()`, `setOpener(el)`, `visibility()`
 
 #### `Drawer`
 
-Side panel overlay (left or right).
+Panel that slides in from an edge, on a `Backdrop` (focus trap, scroll lock). On close the focus returns to what opened it, by `open()` or by `visible`.
 
-| Prop   | Type                | Default  | Description         |
-| ------ | ------------------- | -------- | ------------------- |
-| `open` | `boolean`           | `false`  | Bindable open state |
-| `side` | `"left" \| "right"` | `"left"` | Panel side          |
+| Prop        | Type                                     | Default  | Description                                          |
+| ----------- | ---------------------------------------- | -------- | ---------------------------------------------------- |
+| `visible`   | `boolean`                                | `false`  | Bindable visibility                                  |
+| `position`  | `"left" \| "top" \| "right" \| "bottom"` | `"left"` | Edge the panel slides in from                        |
+| `focusTrap` | `boolean \| FocusTrapOptions`            | —        | Focus trap of the `Backdrop` (on unless `false`)     |
+| `onEscape`  | `() => void`                             | —        | Called on Escape. The drawer does not close itself   |
+| `onOutside` | `() => void`                             | —        | Called on a press on the backdrop, outside the panel |
+
+**Methods:** `open(openerOrEvent?)`, `close()`, `setOpener(el)`
 
 #### `Backdrop`
 
-Semi-transparent overlay with escape key handling, focus trap, and body scroll locking.
+Semi-transparent overlay with escape key handling, focus trap, and body scroll locking. On close the focus returns to the opener: the one passed to `open()` or `setOpener()`, else the element that had the focus or was pressed as it opened.
 
 #### `Accordion`
 
-Expandable sections with exclusive or multi-open modes.
+Expandable sections (`Accordion` with `AccordionItem` children), with exclusive or multi-open modes.
 
-| Prop   | Type      | Default | Description         |
-| ------ | --------- | ------- | ------------------- |
-| `open` | `boolean` | `false` | Bindable open state |
+| Prop        | Type      | Default | Description                                  |
+| ----------- | --------- | ------- | -------------------------------------------- |
+| `exclusive` | `boolean` | `false` | On `Accordion`: only one item open at a time |
+| `open`      | `boolean` | `false` | On `AccordionItem`: bindable expanded state  |
 
 #### `WithSidePanel`
 
@@ -1750,14 +1781,27 @@ Form field validation with i18n support.
 
 ### `focusTrap`
 
-Trap keyboard focus within an element (for modals/dialogs).
+Keeps Tab and Shift+Tab inside an element (for modals/dialogs): from the last control the focus goes around to the first one, and back.
+
+| Option           | Type      | Default | Description                                                        |
+| ---------------- | --------- | ------- | ------------------------------------------------------------------ |
+| `enabled`        | `boolean` | `true`  | Whether the trap is on                                             |
+| `autoFocusFirst` | `boolean` | `true`  | Focus the first control on mount, and when the trap is switched on |
 
 ```svelte
 <div use:focusTrap>
 	<button>First</button>
 	<button>Last</button>
 </div>
+
+<div use:focusTrap={{ enabled: isOpen, autoFocusFirst: false }}>...</div>
 ```
+
+- The content is looked at when the key is pressed, so controls that are added, removed, enabled, disabled, shown or hidden later need nothing.
+- Only controls that can take the focus count: not a disabled, hidden or inert one, and none with a negative `tabindex`. A radio group is one Tab stop.
+- A scroll container with no control in it is part of the round where the browser makes it a Tab stop (Chromium does, so that the keyboard can scroll it). `tabindex="-1"` on the container leaves it out. Safari makes none a Tab stop: give such a container `tabindex="0"` (`Modal`, `ModalDialog`, `Drawer` and `AlertConfirmPrompt` do it for their own).
+- A Tab that a control kept for itself with `event.preventDefault()` is left alone.
+- The trap acts on the Tab key only, and only while the focus is inside the element. It does not hold the focus in an element with no control in it, and does not bring it back from outside.
 
 ### `autogrow`
 
