@@ -30,6 +30,7 @@
 <script lang="ts">
 	import { fly } from "svelte/transition";
 	import { prefersReducedMotion } from "../../utils/prefers-reduced-motion.svelte.js";
+	import { keyboardScrollable } from "../../utils/keyboard-scrollable.js";
 	import { twMerge } from "../../utils/tw-merge.js";
 	import Backdrop from "../Backdrop/Backdrop.svelte";
 
@@ -143,6 +144,10 @@
 	onmousedown={() => onOutside?.()}
 	noScrollLock={noBackdropScrollLock}
 >
+	<!--
+		`keyboardScrollable`: a panel that scrolls and holds no control (a long text) is a
+		Tab stop, so the focus trap moves the focus into it and the keyboard can scroll it.
+	-->
 	<!-- svelte-ignore a11y_interactive_supports_focus -->
 	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<div
@@ -152,6 +157,7 @@
 		aria-labelledby={labelledby}
 		aria-describedby={describedby}
 		class={twMerge("overflow-y-auto", _class, classProp)}
+		{@attach keyboardScrollable}
 		transition:fly={flyOptions}
 		onmousedown={(e) => {
 			if (onOutside) {

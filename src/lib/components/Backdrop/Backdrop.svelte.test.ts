@@ -138,3 +138,21 @@ test("firing Escape with onEscape omitted is a harmless no-op (no listener insta
 	window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 	await expect.element(page.elementLocator(root!)).toBeInTheDocument();
 });
+
+test("open() with no opener: closed, the focus is back on the button that was pressed", async () => {
+	// Safari focuses no button on a click, so nothing has the focus as the backdrop opens.
+	// `click()` moves no focus in any browser.
+	const screen = await render(Backdrop, { children: buttonChild() });
+	const button = document.createElement("button");
+	button.addEventListener("click", () => screen.component.open());
+	document.body.append(button);
+	try {
+		button.click();
+		await expect.element(screen.getByTestId("child")).toHaveFocus();
+
+		screen.component.close();
+		await expect.poll(() => document.activeElement).toBe(button);
+	} finally {
+		button.remove();
+	}
+});

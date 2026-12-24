@@ -29,6 +29,12 @@ A slide-out panel component with configurable position, fly animation, and backd
 | `close()`       | Close drawer                                          |
 | `setOpener(el)` | Set element to refocus when closed                    |
 
+## Focus
+
+When the drawer opens, the first control in the panel gets the focus, and the Tab key stays inside (`focusTrap`). A panel that scrolls and has no control in it (a long text) takes the focus itself: while that holds it has `tabindex="0"`, so the keyboard can scroll it.
+
+When the drawer closes, the focus returns to what opened it, also when it was opened by `visible = true`. See [Backdrop](../Backdrop/README.md#focus).
+
 ## Usage
 
 ### Basic Side Drawer

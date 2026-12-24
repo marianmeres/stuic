@@ -26,6 +26,14 @@ A semi-transparent overlay with focus trap and body scroll locking. Commonly use
 | `setOpener(el)` | Set element to refocus when closed             |
 | `visibility()`  | Returns object with `visible` getter           |
 
+## Focus
+
+While the backdrop is visible, the first control in it has the focus and the Tab key stays inside (`focusTrap`).
+
+When it closes, the focus returns to the opener: the element or click event passed to `open()`, or the element named with `setOpener()`. When none was named (`open()` without an argument, or a backdrop shown through `visible`), the opener is the element that had the focus as the backdrop opened. When nothing had it (Safari does not focus a button on a click), it is the control that was pressed.
+
+An opener found for a backdrop shown through `visible` does not take the focus back from another element of the page: the page under a backdrop is not inert, and the focus may have moved on for a reason. A named opener always gets it.
+
 ## CSS Variables
 
 Override these tokens to customize appearance:

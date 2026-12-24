@@ -3,9 +3,10 @@
 	import type { FocusTrapOptions } from "../../actions/focus-trap.js";
 	import { focusTrap as focusTrapAction } from "../../actions/focus-trap.js";
 	import { BodyScroll } from "../../utils/body-scroll-locker.js";
+	import { currentOpener } from "../../utils/focusable.js";
 	import { createClog } from "@marianmeres/clog";
 	import { watch } from "../../utils/watch.svelte.js";
-	import { onDestroy } from "svelte";
+	import { onDestroy, untrack } from "svelte";
 	import { fade } from "svelte/transition";
 
 	export interface Props extends Record<string, any> {
@@ -52,6 +53,8 @@
 	}: Props = $props();
 
 	let _opener: undefined | null | HTMLElement = $state();
+	// whether the opener was not named (`open()`, `setOpener()`), but found below
+	let _openerFound = false;
 
 	// let keys = new PressedKeys();
 	// let isEscapePressed = $derived(keys.has("Escape"));
@@ -75,13 +78,31 @@
 
 	export function open(openerOrEvent?: null | HTMLElement | MouseEvent) {
 		visible = true;
-		setOpener(
-			(openerOrEvent as any)?.currentTarget ?? openerOrEvent ?? document.activeElement
-		);
+		setOpener((openerOrEvent as any)?.currentTarget ?? openerOrEvent ?? currentOpener());
 	}
 
 	export function setOpener(opener?: null | HTMLElement) {
 		_opener = opener;
+		_openerFound = false;
+	}
+
+	// Shown through `visible`, with no `open()` to say what opened it: the opener is
+	// the element that has the focus, or what was pressed (see `currentOpener`). Asked
+	// before the DOM changes, so before the focus trap moves the focus into the backdrop.
+	$effect.pre(() => {
+		if (!visible || untrack(() => _opener)) return;
+		_opener = currentOpener();
+		_openerFound = !!_opener;
+	});
+
+	/**
+	 * Whether the focus is on another element of the page than the backdrop's own. An
+	 * opener that was only found does not take the focus from there: the page under a
+	 * backdrop is not inert, and the focus may have moved on for a reason.
+	 */
+	function focusIsElsewhere(): boolean {
+		const active = document.activeElement;
+		return !!active && active !== document.body && !el?.contains(active);
 	}
 
 	export function visibility() {
@@ -96,8 +117,9 @@
 		() => visible,
 		(isVisible, wasVisible) => {
 			if (wasVisible && !isVisible && _opener) {
-				_opener?.focus();
+				if (!_openerFound || !focusIsElsewhere()) _opener.focus();
 				_opener = null;
+				_openerFound = false;
 			}
 		}
 	);
