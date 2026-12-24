@@ -6,10 +6,11 @@ import Fixture from "./ModalDialog.fixture.svelte";
 // (no bindable `visible` prop), so every assertion goes through the fixture that
 // holds the ref. The contracts that only a real browser can prove:
 //   - showModal() puts the dialog in the a11y tree with role "dialog", but only
-//     ASYNCHRONOUSLY (open() does waitForNextRepaint().then(showModal)) — so we
+//     ASYNCHRONOUSLY (open() does tick().then(showModal)) — so we
 //     never read synchronously, always expect.element auto-retry.
-//   - the focus-trap action auto-focuses the first focusable descendant (the
-//     inside button; the box div carries no positive tabindex by default).
+//   - showModal() focuses the first focusable descendant (the inside button; the
+//     box div carries no tabindex by default). What ModalDialog adds to that is in
+//     ModalDialog.focus.svelte.test.ts.
 //   - Escape (listener on the <dialog>) and a backdrop click (e.target === dialog)
 //     close it; a click on the inner box / its children does NOT (box stops
 //     propagation). The various no*Close props gate those paths.
@@ -21,17 +22,17 @@ test("starts closed; clicking the opener calls open() and shows role=dialog (asy
 
 	await screen.getByTestId("opener").click();
 
-	// showModal() runs after waitForNextRepaint() — expect.element retries until it lands.
+	// showModal() runs after tick() — expect.element retries until it lands.
 	await expect.element(screen.getByRole("dialog")).toBeInTheDocument();
 	await expect.element(screen.getByTestId("inside")).toBeInTheDocument();
 });
 
-test("the focus trap auto-focuses the first focusable element inside the dialog", async () => {
+test("the first focusable element inside the dialog has the focus once it is open", async () => {
 	const screen = await render(Fixture);
 	await screen.getByTestId("opener").click();
 	await expect.element(screen.getByRole("dialog")).toBeInTheDocument();
-	// The box div has no positive tabindex by default, so the first focusable is
-	// the inside <button>; the focus-trap action focuses it on mount.
+	// The box div has no tabindex by default, so the first focusable is the inside
+	// <button>; showModal() focuses it.
 	await expect.element(screen.getByTestId("inside")).toHaveFocus();
 });
 

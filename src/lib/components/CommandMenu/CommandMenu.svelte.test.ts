@@ -10,7 +10,7 @@ import type { GetOptionsContext } from "./CommandMenu.svelte";
 // open()), so every assertion goes through the fixture that holds the ref. The
 // browser-only contracts worth proving:
 //   - open() -> ModalDialog.showModal() puts a role="dialog" in the a11y tree
-//     ASYNCHRONOUSLY (waitForNextRepaint().then(showModal)) — always expect.element
+//     ASYNCHRONOUSLY (tick().then(showModal)) — always expect.element
 //     auto-retry, never a synchronous read.
 //   - the search box is a FieldInput text <input> (role="textbox") whose default
 //     placeholder is the i18n "Type to search...".
@@ -34,7 +34,7 @@ test("clicking the opener calls open() and shows a role=dialog with the search b
 
 	await screen.getByTestId("opener").click();
 
-	// showModal() runs after waitForNextRepaint() — expect.element retries until it lands.
+	// showModal() runs after tick() — expect.element retries until it lands.
 	await expect.element(screen.getByRole("dialog")).toBeInTheDocument();
 
 	// the search box is a FieldInput text input with the default placeholder.

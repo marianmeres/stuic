@@ -13,14 +13,14 @@ import {
 // AlertConfirmPrompt is a stack-driven overlay: it renders nothing until `acp.current`
 // is set, at which point a {#if acp?.current} block mounts a <ModalDialog> (native
 // <dialog>) and an internal $effect calls modal.open(). open() does
-// waitForNextRepaint().then(() => dialog.showModal()) — so the dialog appears
+// tick().then(() => dialog.showModal()) — so the dialog appears
 // ASYNCHRONOUSLY. Every presence/absence assertion therefore goes through
 // expect.element / expect.poll retries, never a synchronous read.
 //
 // The stack mutates a $state array that lives OUTSIDE the component (in the
 // AlertConfirmPromptStack instance). After calling acp.alert()/confirm()/prompt() we
 // flushSync() to push that external reactivity through the component's $effect; the
-// retry loop then absorbs the repaint-deferred showModal().
+// retry loop then absorbs the deferred showModal().
 //
 // We drive the dialogs through the Promise-based wrappers (createAlert / createConfirm /
 // createPrompt). They wire onOk/onCancel/onEscape to call acp.shift() (clearing
@@ -60,7 +60,7 @@ test("ALERT: setting acp.current opens the dialog and renders the message", asyn
 	await expect.element(cancelBtn(screen)).not.toBeInTheDocument();
 });
 
-test("ALERT: the focus trap lands focus on the OK button (only focusable element)", async () => {
+test("ALERT: the focus lands on the OK button (only focusable element)", async () => {
 	const acp = new AlertConfirmPromptStack();
 	const screen = await render(AlertConfirmPrompt, { acp });
 
@@ -69,10 +69,9 @@ test("ALERT: the focus trap lands focus on the OK button (only focusable element
 	flushSync();
 
 	await expect.element(screen.getByRole("dialog")).toBeInTheDocument();
-	// ModalDialog applies use:focusTrap{autoFocusFirst:true}; the box div carries no
-	// positive tabindex, so the first (and only) focusable descendant in an alert is
-	// the OK button — the trap focuses it on open. This is a real, focusable target,
-	// not a non-interactive node.
+	// The box div carries no tabindex, so the first (and only) focusable descendant
+	// in an alert is the OK button — showModal() focuses it. This is a real,
+	// focusable target, not a non-interactive node.
 	await expect.element(okBtn(screen)).toHaveFocus();
 });
 

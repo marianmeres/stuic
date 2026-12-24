@@ -9,6 +9,7 @@ A modal component using the native HTML `<dialog>` element with `showModal()`. P
 | `noClickOutsideClose` | `boolean`   | `false` | Disable close on outside click                       |
 | `noEscapeClose`       | `boolean`   | `false` | Disable close on Escape key                          |
 | `noScrollLock`        | `boolean`   | `false` | Disable body scroll lock                             |
+| `noAutoFocus`         | `boolean`   | `false` | Focus the content box on open, not a control         |
 | `preEscapeClose`      | `() => any` | -       | Hook before Escape close (return `false` to prevent) |
 | `preClose`            | `() => any` | -       | Hook before any close (return `false` to prevent)    |
 | `type`                | `string`    | -       | Optional UI hint (added as `data-type` attribute)    |
@@ -103,6 +104,21 @@ A modal component using the native HTML `<dialog>` element with `showModal()`. P
 	}
 </script>
 ```
+
+## Focus
+
+`open()` renders the `<dialog>` and calls `showModal()` right after, without waiting for a frame, so the dialog is not on screen before it is modal. For the caller it is still asynchronous: `open()` returns before the dialog is open.
+
+`showModal()` puts the focus on the element the browser picks: the one with `autofocus` if the content has one, otherwise the first focusable one. That is the first control, unless an element with a `tabindex` comes before it (`tabindex="-1"` counts too). `ModalDialog` changes that in two cases:
+
+- **A scroll container around the first control.** Chromium counts a scroll container whose content overflows as focusable, and picks it over the first control inside it. The focus goes to that control instead. A scroll container with no control in it keeps the focus, which is what lets the keyboard scroll it.
+- **`noAutoFocus`.** The content box gets the focus, and Tab goes to the first control. Use it where a focused control would be wrong: a date picker, an image preview.
+
+While the dialog is open, Tab and Shift+Tab stay inside it (`focusTrap`): from the last control the focus goes around to the first one, and back. A scroll container with no control in it is part of that round where the browser makes it a Tab stop (Chromium does), so a long text can still be scrolled by keyboard after the focus has moved on to the buttons. Give such a container `tabindex="-1"` to leave it out, as for a list that is worked with the arrow keys.
+
+Safari makes no scroll container a Tab stop, so there a text that scrolls is out of the keyboard's reach unless the focus is on a control inside it. The content box of the dialog takes care of itself: while it scrolls and holds no control, it has `tabindex="0"` in every browser (so do the body of `Modal`, the panel of `Drawer` and a long message of `AlertConfirmPrompt`). Give a scroll container of your own `tabindex="0"` when it holds a text and no control.
+
+On close the focus returns to the opener: the element or click event passed to `open()`, otherwise the element that had the focus when `open()` was called. When nothing had it (Safari does not focus a button on a click), the opener is the control that was pressed, which the event being handled at that moment tells. A dialog opened outside of any event, with the focus nowhere, has no opener: name it with `setOpener(el)`.
 
 ## CSS Variables
 

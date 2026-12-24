@@ -19,20 +19,24 @@
 		ariaDescribedby?: string;
 		/** Disable body scroll lock when dialog is open */
 		noScrollLock?: boolean;
-		/** Do not auto-focus the first focusable element when dialog opens */
+		/**
+		 * Do not focus a control when the dialog opens: the content box gets the focus
+		 * instead, and Tab then goes to the first control.
+		 */
 		noAutoFocus?: boolean;
 	}
 </script>
 
 <script lang="ts">
 	import { onClickOutside } from "../../utils/on-click-outside.svelte.js";
-	import { onDestroy, onMount, tick } from "svelte";
+	import { onDestroy, tick } from "svelte";
 	import { focusTrap } from "../../actions/focus-trap.js";
 	import { stopPropagation } from "../../utils/event-modifiers.js";
 	import { twMerge } from "../../utils/tw-merge.js";
 	import { createClog } from "@marianmeres/clog";
-	import { waitForNextRepaint } from "../../utils/paint.js";
 	import { BodyScroll } from "../../utils/body-scroll-locker.js";
+	import { activeElementOf, currentOpener, focusFirst } from "../../utils/focusable.js";
+	import { keyboardScrollable } from "../../utils/keyboard-scrollable.js";
 
 	const clog = createClog("ModalDialog").debug;
 
@@ -66,20 +70,53 @@
 		setOpener(
 			openerOrEvent instanceof MouseEvent
 				? (openerOrEvent.currentTarget as HTMLElement)
-				: (openerOrEvent ?? (document.activeElement as HTMLElement))
+				: (openerOrEvent ?? currentOpener())
 		);
-		// dialog must be rendered in the DOM before it can be opened...
-		waitForNextRepaint().then(() => {
+		// The dialog must be rendered in the DOM before it can be opened, and `tick()` waits
+		// for exactly that. Not for a frame: the dialog's `flex` class displays it whether
+		// it is open or not, so for that frame it would be on screen and take input without
+		// being modal. (With Svelte's experimental `async` option `tick()` itself waits for
+		// up to a frame.)
+		tick().then(() => {
+			// closed again in the meantime, or opened by an earlier call
+			if (!visible || !dialog || dialog.open) return;
 			try {
-				dialog?.showModal();
-				// Move focus from dialog to the box div (which has tabindex="-1")
-				// so it's not an extra tab stop — Tab goes directly to the first button
-				if (noAutoFocus) box?.focus();
+				dialog.showModal();
+				focusOnOpen();
 			} catch (e) {
 				console.error("ModalDialog: Failed to open dialog:", e);
 				visible = false;
 			}
 		});
+	}
+
+	/**
+	 * Runs right after `showModal()`, which has focused the element of the browser's own
+	 * choice: the one with `autofocus`, else the first one it counts as focusable. That
+	 * choice stands, with two exceptions.
+	 */
+	function focusOnOpen() {
+		// The box (it has tabindex="-1"), not a control, and not the dialog either:
+		// Tab then goes directly to the first control.
+		if (noAutoFocus) return box?.focus();
+
+		// Chromium counts a scroll container whose content overflows as focusable, so it
+		// picks the container (the body of `Modal`, or the box here) over the first control
+		// inside it, and the person has to press Tab before they can type. Such a container
+		// is told apart by what it lacks: it is no control (`tabIndex` is -1) and the markup
+		// does not ask for the focus (no `tabindex`, no `autofocus`). One with no control in
+		// it keeps the focus: that is what lets the keyboard scroll it.
+		const picked = activeElementOf(dialog);
+		if (
+			picked instanceof HTMLElement &&
+			picked !== dialog &&
+			dialog.contains(picked) &&
+			picked.tabIndex < 0 &&
+			!picked.hasAttribute("tabindex") &&
+			!picked.hasAttribute("autofocus")
+		) {
+			focusFirst(picked);
+		}
 	}
 
 	export function close() {
@@ -171,7 +208,7 @@
 {#if visible}
 	<dialog
 		bind:this={dialog}
-		use:focusTrap={{ autoFocusFirst: !noAutoFocus }}
+		use:focusTrap={{ autoFocusFirst: false }}
 		data-type={type}
 		aria-labelledby={ariaLabelledby}
 		aria-describedby={ariaDescribedby}
@@ -202,9 +239,14 @@
 			multiple dialogs on top of each other (which is questionable by itself) and we
 			do not want close the below ones just by interacting (clicking) on the top one 
 			(the `onClickOutside` uses `onpointerdown` with potential `onclick`)
+
+			`keyboardScrollable`: a box that scrolls and holds no control (a long text) is a
+			Tab stop, so that the keyboard can scroll it. Chromium does that on its own,
+			WebKit does not. It is the only stop in the dialog then, so it has no focus ring.
 		-->
 		<div
 			bind:this={box}
+			{@attach keyboardScrollable}
 			tabindex={noAutoFocus ? -1 : undefined}
 			onpointerdown={stopPropagation()}
 			onclick={stopPropagation()}
