@@ -344,3 +344,5 @@ Both register `$effect`s, so call them during component initialization.
 | src/lib/utils/validate-fields.ts         | Form-level validation aggregators            |
 | src/lib/utils/design-tokens.ts           | Re-exports from `@marianmeres/design-tokens` |
 | src/lib/utils/manual-anchor-placement.ts | Internal: places misplaced anchored overlays |
+| src/lib/utils/focusable.ts               | Internal: controls in Tab order (focusTrap)  |
+| src/lib/utils/keyboard-scrollable.ts     | Internal: Tab stop for a text-only scroller  |
