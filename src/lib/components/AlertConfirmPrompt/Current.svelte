@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { IntentKey } from "../../utils/design-tokens.js";
+	import { keyboardScrollable } from "../../utils/keyboard-scrollable.js";
 	import { twMerge } from "../../utils/tw-merge.js";
 	import Button from "../Button/Button.svelte";
 	import FieldInput from "../Input/FieldInput.svelte";
@@ -193,9 +194,15 @@
 				<Thc thc={current.title} {forceAsHtml} />
 			</h1>
 
+			<!--
+				`keyboardScrollable`: a message long enough to scroll is a Tab stop (unless
+				it holds a prompt's field), so that the keyboard can scroll it. Chromium
+				does that on its own, WebKit does not.
+			-->
 			<div
 				class="scrollable overflow-y-auto flex-1 max-h-[30vh]"
 				style="scrollbar-width: thin;"
+				{@attach keyboardScrollable}
 			>
 				{#if isTHCNotEmpty(current.content)}
 					<div class={twMerge("content", _classContent, classContent)}>

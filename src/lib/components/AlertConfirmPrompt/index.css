@@ -7,6 +7,10 @@
 :root {
 	--stuic-acp-icon-box-radius: 9999px;
 	--stuic-acp-spinner-overlay-opacity: 0.8;
+
+	/* Focus ring of the message, which is a Tab stop while it scrolls */
+	--stuic-acp-ring-width: 3px;
+	--stuic-acp-ring-color: var(--stuic-color-ring);
 }
 
 @layer components {
@@ -18,6 +22,16 @@
 		background: var(--_icon-bg);
 		color: var(--_icon-text);
 		border-radius: var(--stuic-acp-icon-box-radius);
+	}
+
+	/* ============================================================================
+	   MESSAGE - a Tab stop while it scrolls and holds no control, so that the
+	   keyboard can scroll it. The ring is drawn inside the box.
+	   ============================================================================ */
+
+	.stuic-acp .scrollable:focus-visible {
+		outline: var(--stuic-acp-ring-width) solid var(--stuic-acp-ring-color);
+		outline-offset: calc(-1 * var(--stuic-acp-ring-width));
 	}
 
 	/* ============================================================================

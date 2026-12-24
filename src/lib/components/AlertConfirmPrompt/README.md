@@ -86,6 +86,10 @@ wrappers (`createAlert`, `createConfirm`, `createPrompt`) below; they shift for 
 | `classButton`, `classButtonPrimary`, `classButtonCancel`, `classButtonCustom` | `string`                                   | Per dialog button classes, merged on top of the same named component props                      |
 | `intentButtonPrimary`, `intentButtonCancel`, `intentButtonCustom`             | `IntentKey`                                | Per dialog button intents, overriding the same named component props (and the `"warn"` default) |
 
+## Focus and long messages
+
+When a dialog opens, the focus goes to its first control: the field of a prompt, otherwise the first button. A message taller than 30% of the viewport scrolls, and unless it holds a prompt's field it is a control itself: it has `tabindex="0"`, gets the focus when the dialog opens, the keys scroll it, and the Tab key leads on to the buttons and back. Chromium does this on its own; Safari does not, and there a long message could not be scrolled without a pointer. Its focus ring is `--stuic-acp-ring-width` (`3px`) in `--stuic-acp-ring-color` (`--stuic-color-ring`), drawn inside the message.
+
 ## Usage
 
 ### Basic Setup
