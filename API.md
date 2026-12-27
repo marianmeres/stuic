@@ -1584,6 +1584,8 @@ Horizontal or vertical separator line with optional decorative `aria-hidden` mod
 
 Dark/light mode toggle management. Includes `ColorSchemeLocal` (localStorage-based) and `ColorSchemeSystemAware` (system preference sync — at first paint and live, while no preference is stored). Three-state support: reactive `ColorScheme.preference` (`"system" | "light" | "dark"`), `ColorScheme.setPreference()`, and `ColorScheme.configure({ followSystem })`.
 
+`ColorSchemeSwitcher` is the ready-made control: a System / Light / Dark radiogroup, or with `variant="cycle"` one button that steps through them. Props: [ColorScheme](./src/lib/components/ColorScheme/README.md#colorschemeswitcher).
+
 #### `Thc`
 
 Flexible content renderer that accepts text, HTML, components, or snippets (THC = Text/Html/Component).

@@ -1,6 +1,7 @@
 import { render } from "vitest-browser-svelte";
 import { afterEach, expect, test } from "vitest";
 import ColorSchemeSwitcher from "./ColorSchemeSwitcher.svelte";
+import { ColorScheme } from "./color-scheme.svelte.js";
 // Layout is what is measured here, so the tests need the real stylesheets.
 import "../../../app.css";
 
@@ -43,4 +44,40 @@ test("segments with labels wrap where they do not fit", async () => {
 	});
 	expect(rowsOf(screen.getByRole("radiogroup").element())).toBeGreaterThan(1);
 	expect(target.scrollWidth).toBeLessThanOrEqual(target.clientWidth);
+});
+
+test("cycle: the icon-only button is a square, with the icon at the token's size", async () => {
+	for (const size of ["sm", "md", "lg"] as const) {
+		const screen = await render(ColorSchemeSwitcher, {
+			variant: "cycle",
+			size,
+			style: "--stuic-color-scheme-switcher-icon-size: 20px;",
+		});
+		const el = screen.getByRole("button").element() as HTMLElement;
+		expect(el.offsetWidth, `size=${size}`).toBeGreaterThanOrEqual(44);
+		expect(el.offsetWidth, `size=${size}`).toBe(el.offsetHeight);
+		expect(el.querySelector("svg")!.getBoundingClientRect().width).toBe(20);
+		await screen.unmount();
+	}
+});
+
+test("cycle: with labels the button keeps its width, and the icon its place, from click to click", async () => {
+	ColorScheme.setPreference("system");
+	const screen = await render(ColorSchemeSwitcher, {
+		variant: "cycle",
+		showLabels: true,
+	});
+	const button = screen.getByRole("button");
+	const el = button.element() as HTMLElement;
+	const measure = () => ({
+		width: el.offsetWidth,
+		icon: el.querySelector("[data-visible] svg")!.getBoundingClientRect().left,
+	});
+	const before = measure();
+	expect(before.width).toBeGreaterThan(el.offsetHeight);
+	for (const name of ["Light mode", "Dark mode", "System"]) {
+		await button.click();
+		await expect.element(button).toHaveAttribute("aria-label", `Color scheme: ${name}`);
+		expect(measure(), name).toEqual(before);
+	}
 });

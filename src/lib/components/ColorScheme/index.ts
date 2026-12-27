@@ -11,4 +11,5 @@ export {
 	default as ColorSchemeSwitcher,
 	type Props as ColorSchemeSwitcherProps,
 	type ColorSchemeSwitcherLabels,
+	type ColorSchemeSwitcherVariant,
 } from "./ColorSchemeSwitcher.svelte";

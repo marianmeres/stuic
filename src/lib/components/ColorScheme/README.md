@@ -25,7 +25,7 @@ Explicit opt-in for an OS-aware scheme. Checks localStorage first; if empty, fal
 
 ### ColorSchemeSwitcher
 
-The System / Light / Dark control: a [`ButtonGroupRadio`](../ButtonGroupRadio/) wired to the runtime. Icon-only by default (monitor / sun / moon, each segment named for assistive tech and given a tooltip), compact, and stateless — the active segment is `ColorScheme.preference`, a click is `ColorScheme.setPreference()`. Anything else that changes the preference (the `UserAvatarMenu` Appearance group, another tab, the OS while following) moves the active segment on its own.
+The System / Light / Dark control: a [`ButtonGroupRadio`](../ButtonGroupRadio/) wired to the runtime. Icon-only by default (monitor / sun / moon, each segment named for assistive tech and given a tooltip), compact, and stateless — the active segment is `ColorScheme.preference`, a click is `ColorScheme.setPreference()`. Anything else that changes the preference (the `UserAvatarMenu` Appearance group, another tab, the OS while following) moves the active segment on its own. Short on room? [`variant="cycle"`](#one-button-variantcycle) is the same choice in one button.
 
 ```svelte
 <script lang="ts">
@@ -71,6 +71,31 @@ Variants:
 
 Icon-only segments are squares — circles under the group's default pill radius, rounded squares under a smaller one. They take the group's _vertical_ button padding on all sides and hold their width to `--stuic-button-group-button-min-height`; `--stuic-button-group-button-padding-x` only applies with `showLabels`. They always stay on one line; with `showLabels` the segments wrap when they do not fit, as in any `ButtonGroupRadio`.
 
+#### One button (`variant="cycle"`)
+
+A single ghost [`Button`](../Button/) that shows the active preference (half-filled circle / sun / moon) and moves to the next one on each click: system → light → dark → system.
+
+```svelte
+<ColorSchemeSwitcher variant="cycle" />
+
+<!-- icon + text; the button is as wide as the longest label and does not resize -->
+<ColorSchemeSwitcher variant="cycle" showLabels />
+
+<!-- a plain light / dark toggle -->
+<ColorSchemeSwitcher variant="cycle" options={["light", "dark"]} />
+
+<!-- Button's tokens apply, and the icon size token -->
+<ColorSchemeSwitcher
+	variant="cycle"
+	style="--stuic-button-radius: 0.5rem; --stuic-color-scheme-switcher-icon-size: 1.25rem;"
+/>
+```
+
+- `options` is the click order. A stored preference that is not on offer is still shown as what it is; the next click goes to the first option.
+- The accessible name and the tooltip say what is active, built from `labels`: "Color scheme: System".
+- It suits a tight header. The three-segment group shows every option up front and reaches any of them in one click; here "System" → "Light" on a light OS changes only the icon, not the page.
+- `classButton` and `classButtonActive` do not apply.
+
 ## Props
 
 `ColorSchemeLocal` and `ColorSchemeSystemAware` have **no props** — they are pure hydration components.
@@ -79,23 +104,24 @@ Icon-only segments are squares — circles under the group's default pill radius
 
 | Prop                | Type                                             | Default                       | Description                                                                                                |
 | ------------------- | ------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `variant`           | `"group" \| "cycle"`                             | `"group"`                     | One segment per preference, or one button that steps through them.                                         |
 | `options`           | `ColorSchemePreference[]`                        | `["system", "light", "dark"]` | Which preferences to offer, in order. Without `"system"` the active segment mirrors `ColorScheme.current`. |
 | `showLabels`        | `boolean`                                        | `false`                       | Render the label text next to each icon. Off: icon-only, named by `aria-label`.                            |
-| `tooltips`          | `boolean`                                        | `true`                        | Tooltip on each icon-only segment. Ignored with `showLabels`.                                              |
+| `tooltips`          | `boolean`                                        | `true`                        | Tooltip on each icon-only segment (or button). Ignored with `showLabels`.                                  |
 | `labels`            | `ColorSchemeSwitcherLabels`                      | English                       | `group` ("Color scheme"), `system` ("System"), `light` ("Light mode"), `dark` ("Dark mode").               |
-| `icons`             | `Partial<Record<ColorSchemePreference, string>>` | monitor / sun / moon          | Icon markup per preference (an SVG string).                                                                |
-| `size`              | `"sm" \| "md" \| "lg"`                           | `"md"`                        | Forwarded to `ButtonGroupRadio`.                                                                           |
+| `icons`             | `Partial<Record<ColorSchemePreference, string>>` | monitor / sun / moon          | Icon markup per preference (an SVG string). `cycle`: half-filled circle for system.                        |
+| `size`              | `"sm" \| "md" \| "lg"`                           | `"md"`                        | Forwarded to `ButtonGroupRadio` (`cycle`: to `Button`).                                                    |
 | `disabled`          | `boolean`                                        | `false`                       | Disable every segment.                                                                                     |
-| `unstyled`          | `boolean`                                        | `false`                       | Skip the component's own class (compact width, icon sizing); a plain full-width group remains.             |
-| `class`             | `string`                                         | —                             | Merged onto the radiogroup.                                                                                |
-| `classButton`       | `string`                                         | —                             | Forwarded.                                                                                                 |
-| `classButtonActive` | `string`                                         | —                             | Forwarded.                                                                                                 |
-| `style`             | `string`                                         | —                             | Inline style on the radiogroup — the place for `--stuic-button-group-*` overrides.                         |
-| `el`                | `HTMLDivElement`                                 | —                             | The radiogroup element (bindable).                                                                         |
+| `unstyled`          | `boolean`                                        | `false`                       | Skip the component's own class (compact width, icon sizing); a plain group or `Button` remains.            |
+| `class`             | `string`                                         | —                             | Merged onto the radiogroup (`cycle`: the button).                                                          |
+| `classButton`       | `string`                                         | —                             | Forwarded. `group` only.                                                                                   |
+| `classButtonActive` | `string`                                         | —                             | Forwarded. `group` only.                                                                                   |
+| `style`             | `string`                                         | —                             | Inline style on the same element — the place for token overrides.                                          |
+| `el`                | `HTMLDivElement \| HTMLButtonElement`            | —                             | The radiogroup element, or the `cycle` button (bindable).                                                  |
 
 ### ColorSchemeSwitcher CSS
 
-Every `--stuic-button-group-*` token of `ButtonGroupRadio` applies (radius, paddings, colors, size variants). The switcher adds two of its own, never declared — set them on the element or any ancestor:
+Every `--stuic-button-group-*` token of `ButtonGroupRadio` applies (radius, paddings, colors, size variants); with `variant="cycle"`, every `--stuic-button-*` token of `Button` instead. The switcher adds two of its own, never declared — set them on the element or any ancestor:
 
 | Token                                     | Fallback   | Description                                   |
 | ----------------------------------------- | ---------- | --------------------------------------------- |

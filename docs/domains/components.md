@@ -43,7 +43,7 @@
 | Pagination           | Standalone pager: compact prev/next or windowed page numbers; DataTable-compatible                  |
 | Stepper              | Numbered step indicator for wizard/checkout flows; optional click navigation                        |
 | TypeaheadInput       | Autocomplete input                                                                                  |
-| ColorScheme          | Dark/light mode runtime + hydration bootstraps; `ColorSchemeSwitcher` System / Light / Dark control |
+| ColorScheme          | Dark/light mode runtime + bootstraps; `ColorSchemeSwitcher` System / Light / Dark (group or button) |
 | HoverExpandableWidth | Width-expanding container on hover                                                                  |
 
 ### Feedback

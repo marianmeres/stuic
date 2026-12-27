@@ -36,6 +36,22 @@
 			labels={{ group: "Vzhľad", system: "Systém", light: "Svetlý", dark: "Tmavý" }}
 		/>
 
+		<h3 class="font-semibold">One button (<code>variant="cycle"</code>)</h3>
+		<p class="text-sm opacity-70">
+			Shows the active preference; each click moves to the next one: system, light, dark.
+		</p>
+		<div class="flex flex-wrap items-center gap-6">
+			<ColorSchemeSwitcher variant="cycle" />
+			<ColorSchemeSwitcher variant="cycle" showLabels />
+			<ColorSchemeSwitcher variant="cycle" options={["light", "dark"]} />
+			<ColorSchemeSwitcher variant="cycle" size="lg" />
+			<ColorSchemeSwitcher
+				variant="cycle"
+				style="--stuic-color-scheme-switcher-icon-size: 1.25rem;"
+			/>
+			<ColorSchemeSwitcher variant="cycle" disabled />
+		</div>
+
 		<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
 			<dt class="opacity-60">ColorScheme.preference</dt>
 			<dd><code>{ColorScheme.preference}</code></dd>

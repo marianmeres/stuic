@@ -236,3 +236,136 @@ test("class merges onto the radiogroup, icons override the markup, unstyled drop
 		.element(plain.getByRole("radiogroup"))
 		.not.toHaveClass("stuic-color-scheme-switcher");
 });
+
+// variant="cycle": one Button instead of the radiogroup. It is named after the active
+// preference ("Color scheme: System") and each click steps to the next option.
+
+/** Which of the three stacked states is on: [system, light, dark]. */
+const visibleStates = (button: Element) =>
+	[...button.querySelectorAll(".stuic-icon-swap-state")].map(
+		(s) => s.getAttribute("data-visible") === "true"
+	);
+
+test("cycle: one button steps system -> light -> dark -> system, storing and painting each", async () => {
+	fakeOs(true);
+	const screen = await render(ColorSchemeSwitcher, { variant: "cycle" });
+	const button = screen.getByRole("button");
+	await expect.element(screen.getByRole("radiogroup")).not.toBeInTheDocument();
+	// inside a form it must not submit
+	await expect.element(button).toHaveAttribute("type", "button");
+	await expect.element(button).toHaveClass("stuic-color-scheme-switcher");
+
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: System");
+	expect(visibleStates(button.element())).toEqual([true, false, false]);
+
+	await button.click();
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: Light mode");
+	expect(visibleStates(button.element())).toEqual([false, true, false]);
+	expect(localStorage.getItem(KEY)).toBe("light");
+	expect(isDark()).toBe(false);
+
+	await button.click();
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: Dark mode");
+	expect(visibleStates(button.element())).toEqual([false, false, true]);
+	expect(localStorage.getItem(KEY)).toBe("dark");
+	expect(isDark()).toBe(true);
+
+	// wraps around: nothing stored, the (fake, dark) OS decides
+	await button.click();
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: System");
+	expect(visibleStates(button.element())).toEqual([true, false, false]);
+	expect(localStorage.getItem(KEY)).toBeNull();
+	expect(ColorScheme.followsSystem).toBe(true);
+	expect(isDark()).toBe(true);
+});
+
+test("cycle: an outside change moves the button (REACTIVITY), and the next click goes on from there", async () => {
+	fakeOs(false);
+	const screen = await render(ColorSchemeSwitcher, { variant: "cycle" });
+	const button = screen.getByRole("button");
+
+	ColorScheme.setPreference("dark");
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: Dark mode");
+	expect(visibleStates(button.element())).toEqual([false, false, true]);
+
+	await button.click();
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: System");
+	expect(ColorScheme.preference).toBe("system");
+});
+
+test("cycle: options set the order; a light/dark pair is a toggle that mirrors what is on screen", async () => {
+	fakeOs(false);
+	const ordered = await render(ColorSchemeSwitcher, {
+		variant: "cycle",
+		options: ["dark", "system", "light"],
+	});
+	await ordered.getByRole("button").click(); // system -> light
+	expect(ColorScheme.preference).toBe("light");
+	await ordered.getByRole("button").click(); // light -> (wraps) dark
+	expect(ColorScheme.preference).toBe("dark");
+	await ordered.unmount();
+
+	ColorScheme.setPreference("system");
+	const pair = await render(ColorSchemeSwitcher, {
+		variant: "cycle",
+		options: ["light", "dark"],
+	});
+	const button = pair.getByRole("button");
+	// nothing stored, the page is light
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: Light mode");
+	await button.click();
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: Dark mode");
+	expect(localStorage.getItem(KEY)).toBe("dark");
+	await button.click();
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: Light mode");
+	expect(localStorage.getItem(KEY)).toBe("light");
+});
+
+// All three states are always in the DOM and only attributes move. That is what lets a
+// server-rendered "system" hydrate into a stored "dark" (Svelte repairs attributes, not a
+// mismatched {@html}), and a stored preference that is not on offer show as what it is.
+test("cycle: a stored preference that is not on offer is still shown; a click goes to the first option", async () => {
+	fakeOs(false);
+	ColorScheme.setPreference("light");
+	const screen = await render(ColorSchemeSwitcher, {
+		variant: "cycle",
+		options: ["system", "dark"],
+	});
+	const button = screen.getByRole("button");
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: Light mode");
+	expect(visibleStates(button.element())).toEqual([false, true, false]);
+
+	await button.click();
+	await expect.element(button).toHaveAttribute("aria-label", "Color scheme: System");
+	expect(ColorScheme.preference).toBe("system");
+});
+
+test("cycle: labels, icons, class, disabled and unstyled carry over; el is the button", async () => {
+	let el: HTMLElement | undefined;
+	const screen = await render(ColorSchemeSwitcher, {
+		variant: "cycle",
+		labels: { group: "Vzhľad", system: "Systém" },
+		icons: { system: '<svg data-testid="custom-system"></svg>' },
+		class: "my-switcher",
+		disabled: true,
+		// what `bind:el` compiles to
+		get el() {
+			return el as HTMLButtonElement | undefined;
+		},
+		set el(v) {
+			el = v;
+		},
+	});
+	const button = screen.getByRole("button");
+	await expect.element(button).toHaveAttribute("aria-label", "Vzhľad: Systém");
+	await expect.element(screen.getByTestId("custom-system")).toBeInTheDocument();
+	await expect.element(button).toHaveClass("my-switcher");
+	await expect.element(button).toBeDisabled();
+	expect(el).toBe(button.element());
+	await screen.unmount();
+
+	const plain = await render(ColorSchemeSwitcher, { variant: "cycle", unstyled: true });
+	await expect
+		.element(plain.getByRole("button"))
+		.not.toHaveClass("stuic-color-scheme-switcher");
+});
