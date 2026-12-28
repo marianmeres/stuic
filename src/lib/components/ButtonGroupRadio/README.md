@@ -176,6 +176,26 @@ row is a full pill under the default `9999px` and a wrapped group is a rounded b
 follows `--stuic-button-group-button-min-height`: for options taller than the default (two
 lines of text, an icon above a label), raise that token and the pill is full again.
 
+## Short options
+
+The container's two paddings are equal in every size, so an option at either end sits as far
+from the side as from the top and bottom. Set both when you change one, or a round option is
+off-centre in the group's rounded end.
+
+An option of text alone is never narrower than
+`--stuic-button-group-button-min-height`. A very short one is therefore a circle under the
+default radius: a single character in any size, a two-letter language code at `size="sm"` in
+14px text. Anything wider is as wide as its text and padding need:
+
+```svelte
+<ButtonGroupRadio options={["EN", "SK", "DE"]} size="sm" class="w-auto text-sm" />
+```
+
+Options with markup in their label (an icon, for one) are not held to that width. For circles
+there, set a `min-width` and a smaller padding with `classButton`. Do that for icons only: an
+explicit `min-width` lets a flex item shrink below its text, so long labels would be squeezed
+instead of wrapping.
+
 ## Keyboard Navigation
 
 - **Arrow Left/Up**: Select previous option
@@ -192,7 +212,7 @@ or a `style` prop override both work, but the `var(--token, <fallback>)` fallbac
 | Variable                                 | Default                   | Description                                    |
 | ---------------------------------------- | ------------------------- | ---------------------------------------------- |
 | `--stuic-button-group-radius`            | `9999px`                  | Corner radius, capped on the container (below) |
-| `--stuic-button-group-padding-x`         | `4px`                     | Container horizontal padding                   |
+| `--stuic-button-group-padding-x`         | `3px`                     | Container horizontal padding                   |
 | `--stuic-button-group-padding-y`         | `3px`                     | Container vertical padding                     |
 | `--stuic-button-group-gap`               | `0.25rem`                 | Gap between buttons                            |
 | `--stuic-button-group-border-width`      | `1px`                     | Container border width                         |
@@ -205,7 +225,9 @@ or a `style` prop override both work, but the `var(--token, <fallback>)` fallbac
 
 `--stuic-button-group-radius` has to be one length or percentage, not a value per corner,
 and `--stuic-button-group-button-min-height` a length with a unit (`0px`, not `0`): the
-container's radius is calculated from the two (see [Wrapping](#wrapping)).
+container's radius is calculated from the two (see [Wrapping](#wrapping)). The same goes for
+`--stuic-button-group-button-padding-x`, which the least width of a
+[short option](#short-options) is calculated from.
 
 `--stuic-button-group-transition` is the one exception: it is _not_ declared, so it resolves
 through its usage-site fallback to `--stuic-transition`.
@@ -234,7 +256,7 @@ through its usage-site fallback to `--stuic-transition`.
 
 | Token                                    | `sm`       | `md` (default) | `lg`       |
 | ---------------------------------------- | ---------- | -------------- | ---------- |
-| `--stuic-button-group-padding-x`         | `3px`      | `4px`          | `8px`      |
+| `--stuic-button-group-padding-x`         | `2px`      | `3px`          | `6px`      |
 | `--stuic-button-group-padding-y`         | `2px`      | `3px`          | `6px`      |
 | `--stuic-button-group-gap`               | `0.125rem` | `0.25rem`      | `0.375rem` |
 | `--stuic-button-group-button-padding-x`  | `0.5rem`   | `0.75rem`      | `1rem`     |

@@ -62,6 +62,24 @@
 		aria-label="Status"
 	/>
 
+	<h3 class="mt-8 font-semibold">Very short options</h3>
+	<div class="flex flex-wrap items-center gap-4">
+		{#each ["sm", "md", "lg"] as size (size)}
+			<ButtonGroupRadio
+				options={["EN", "SK", "DE"]}
+				{size}
+				class="w-auto text-sm"
+				aria-label="Language ({size})"
+			/>
+			<ButtonGroupRadio
+				options={["1", "2", "3"]}
+				{size}
+				class="w-auto"
+				aria-label="Level ({size})"
+			/>
+		{/each}
+	</div>
+
 	<h3 class="mt-8 font-semibold">Pricing toggle style</h3>
 	<ButtonGroupRadio
 		options={["Monthly", "Annual"]}

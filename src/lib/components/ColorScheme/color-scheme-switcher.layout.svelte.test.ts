@@ -34,6 +34,26 @@ test("icon-only segments stay on one line beside a title that can shrink", async
 	expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
 });
 
+test("icon-only segments are circles, as far from the side as from the top and bottom", async () => {
+	const heights = { sm: 42, md: 44, lg: 62 };
+	for (const size of ["sm", "md", "lg"] as const) {
+		const screen = await render(ColorSchemeSwitcher, { size });
+		const group = screen.getByRole("radiogroup").element() as HTMLElement;
+		expect(group.offsetHeight, size).toBe(heights[size]);
+		const outer = group.getBoundingClientRect();
+		const radios = [...group.querySelectorAll("[role=radio]")].map((r) =>
+			r.getBoundingClientRect()
+		);
+		for (const r of radios) expect(r.width, size).toBeCloseTo(r.height, 1);
+		const [first, last] = [radios[0], radios[radios.length - 1]];
+		const above = first.top - outer.top;
+		expect(outer.bottom - first.bottom, `${size} bottom`).toBeCloseTo(above, 1);
+		expect(first.left - outer.left, `${size} left`).toBeCloseTo(above, 1);
+		expect(outer.right - last.right, `${size} right`).toBeCloseTo(above, 1);
+		await screen.unmount();
+	}
+});
+
 test("segments with labels wrap where they do not fit", async () => {
 	const target = document.createElement("div");
 	target.style.width = "200px";

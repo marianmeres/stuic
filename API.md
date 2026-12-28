@@ -286,15 +286,20 @@ Action button with intent/variant/size system.
 
 Toggle button group for single selection.
 
-| Prop    | Type                      | Default | Description             |
-| ------- | ------------------------- | ------- | ----------------------- |
-| `value` | `string`                  | `""`    | Bindable selected value |
-| `items` | `Array<{ value, label }>` | `[]`    | Options                 |
+| Prop      | Type                              | Default | Description             |
+| --------- | --------------------------------- | ------- | ----------------------- |
+| `value`   | `string`                          | -       | Bindable selected value |
+| `options` | `(string \| FieldRadiosOption)[]` | -       | Options                 |
+| `size`    | `"sm" \| "md" \| "lg"`            | `"md"`  | Size                    |
+
+The options sit at an even distance from the group's edge on all sides. A text option is at
+least as wide as it is tall, so a single character is a circle. All props
+and tokens: [ButtonGroupRadio](./src/lib/components/ButtonGroupRadio/README.md).
 
 ```svelte
 <ButtonGroupRadio
 	bind:value={selected}
-	items={[
+	options={[
 		{ value: "a", label: "Option A" },
 		{ value: "b", label: "Option B" },
 	]}
