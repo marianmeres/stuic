@@ -74,10 +74,6 @@
 </script>
 
 <script lang="ts">
-	// Direct imports: the barrel's `iconSun` / `iconMoon` are the Lucide ones.
-	import { iconBsCircleHalf } from "@marianmeres/icons-fns/bootstrap/iconBsCircleHalf.js";
-	import { iconBsMoon } from "@marianmeres/icons-fns/bootstrap/iconBsMoon.js";
-	import { iconBsSun } from "@marianmeres/icons-fns/bootstrap/iconBsSun.js";
 	import { iconMonitor, iconMoon, iconSun } from "../../icons/index.js";
 	import { twMerge } from "../../utils/tw-merge.js";
 	import Button from "../Button/Button.svelte";
@@ -111,19 +107,19 @@
 		dark: labels?.dark ?? "Dark mode",
 	});
 
-	// One icon at a time shows the state in the cycle button, so all three come from
-	// one set (Bootstrap, which has the half-filled circle): the stroke weight would
-	// otherwise change from click to click.
-	const DEFAULT_ICON = $derived(
-		variant === "cycle"
-			? { system: iconBsCircleHalf, light: iconBsSun, dark: iconBsMoon }
-			: { system: iconMonitor, light: iconSun, dark: iconMoon }
-	);
+	// Lucide has no half-filled circle, so this one is drawn to its spec (24 grid, 2px
+	// stroke) and to the radius of its moon: next to the sun and the moon it must not
+	// change weight or size from click to click. The fill is not stroked, which would
+	// push the dividing line off the centre.
+	const CIRCLE_HALF =
+		`<svg width="16" height="16" stroke-width="2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">` +
+		`<circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none" /></svg>`;
 
 	const ICON = $derived({
-		system: icons?.system ?? DEFAULT_ICON.system({ size: 16 }),
-		light: icons?.light ?? DEFAULT_ICON.light({ size: 16 }),
-		dark: icons?.dark ?? DEFAULT_ICON.dark({ size: 16 }),
+		system:
+			icons?.system ?? (variant === "cycle" ? CIRCLE_HALF : iconMonitor({ size: 16 })),
+		light: icons?.light ?? iconSun({ size: 16 }),
+		dark: icons?.dark ?? iconMoon({ size: 16 }),
 	} satisfies Record<ColorSchemePreference, string>);
 
 	// What is active. With "system" on offer that is the stored preference

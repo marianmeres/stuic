@@ -340,6 +340,14 @@ test("cycle: a stored preference that is not on offer is still shown; a click go
 	expect(ColorScheme.preference).toBe("system");
 });
 
+// Only one icon shows at a time: one of another weight or grid would jump on a click.
+test("cycle: the default icons share one grid and one stroke width", async () => {
+	const screen = await render(ColorSchemeSwitcher, { variant: "cycle" });
+	const svgs = [...screen.getByRole("button").element().querySelectorAll("svg")];
+	expect(svgs.map((s) => s.getAttribute("viewBox"))).toEqual(Array(3).fill("0 0 24 24"));
+	expect(svgs.map((s) => s.getAttribute("stroke-width"))).toEqual(Array(3).fill("2"));
+});
+
 test("cycle: labels, icons, class, disabled and unstyled carry over; el is the button", async () => {
 	let el: HTMLElement | undefined;
 	const screen = await render(ColorSchemeSwitcher, {
