@@ -360,7 +360,7 @@
 				<Button
 					variant="link"
 					type="button"
-					class={unstyled ? undefined : "text-muted-foreground ml-auto"}
+					class={unstyled ? undefined : "ml-auto"}
 					size="sm"
 					onclick={onForgotPassword}
 				>

@@ -319,7 +319,8 @@
 	{#if lastSubmittedData}
 		<div class="mt-4">
 			<h3 class="text-sm font-semibold mb-1">Last submitted data:</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					lastSubmittedData,
 					null,
 					2
@@ -329,7 +330,8 @@
 
 	<div class="mt-4">
 		<h3 class="text-sm font-semibold mb-1">Live formData:</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				formData,
 				null,
 				2
@@ -417,7 +419,8 @@
 	{#if identitySubmitted}
 		<div class="mt-4">
 			<h3 class="text-sm font-semibold mb-1">Last submitted data:</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					identitySubmitted,
 					null,
 					2
@@ -589,7 +592,7 @@
 {/snippet}
 
 {#snippet identityRow()}
-	<div class="mb-4 rounded-md border border-border p-3 text-sm">
+	<div class="mb-4 rounded-md border border-(--stuic-color-border) p-3 text-sm">
 		<div class="flex items-center justify-between gap-4">
 			<div>
 				<div class="opacity-60 text-xs">Signing up with {identity?.provider}</div>
@@ -607,7 +610,7 @@
 			</button>
 		</div>
 		{#if identityExpired}
-			<div class="text-xs text-destructive mt-2">
+			<div class="text-xs text-(--stuic-color-surface-destructive-foreground) mt-2">
 				This confirmation has expired — please confirm the account again.
 			</div>
 		{/if}
@@ -615,7 +618,7 @@
 {/snippet}
 
 {#snippet inviteRow()}
-	<div class="mb-4 rounded-md border border-border p-3 text-sm">
+	<div class="mb-4 rounded-md border border-(--stuic-color-border) p-3 text-sm">
 		<div class="opacity-60 text-xs">Invited by {invite.by}</div>
 		<div class="font-medium">{invite.email}</div>
 		<div class="opacity-60 text-xs mt-1">
@@ -642,7 +645,9 @@
 			name="register-terms"
 		/>
 		{#if fieldError("agreedToTerms")}
-			<div class="text-xs text-destructive mt-1">{fieldError("agreedToTerms")}</div>
+			<div class="text-xs text-(--stuic-color-surface-destructive-foreground) mt-1">
+				{fieldError("agreedToTerms")}
+			</div>
 		{/if}
 	</div>
 {/snippet}

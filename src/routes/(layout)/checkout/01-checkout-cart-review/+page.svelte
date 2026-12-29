@@ -228,7 +228,9 @@
 	<div class="max-w-lg">
 		<CheckoutCartReview items={sampleItems} onEditCart={handleEditCart}>
 			{#snippet summary({ total, itemCount, formatPrice })}
-				<div class="flex justify-between items-center pt-4 mt-2 border-t border-border">
+				<div
+					class="flex justify-between items-center pt-4 mt-2 border-t border-(--stuic-color-border)"
+				>
 					<div>
 						<div class="text-lg font-bold">{formatPrice(total)}</div>
 						<div class="text-sm opacity-60">

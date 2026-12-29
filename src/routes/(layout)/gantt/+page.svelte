@@ -220,7 +220,7 @@
 <div class="space-y-10 p-4">
 	<div>
 		<h1 class="mb-2 text-2xl font-bold">Gantt</h1>
-		<p class="text-muted-foreground">
+		<p class="text-(--stuic-color-muted-foreground)">
 			Whole-day ranges on a shared time axis. Bars are ranges (inclusive at both ends),
 			milestones are points.
 		</p>
@@ -258,7 +258,7 @@
 			onMoveBar={reschedule}
 		/>
 
-		<p class="text-muted-foreground text-sm">
+		<p class="text-(--stuic-color-muted-foreground) text-sm">
 			Selected: <code>{selected || "—"}</code>. <code>onMoveBar</code>: drag a bar or a
 			milestone with the mouse to reschedule it, by whole days at every scale.
 		</p>
@@ -269,7 +269,7 @@
 		<h2 class="text-lg font-semibold">
 			Resources — several bars per row, <code>overlap="stack"</code>, a strip of loads
 		</h2>
-		<p class="text-muted-foreground">
+		<p class="text-(--stuic-color-muted-foreground)">
 			<code>onSelectRange</code>: click a day, or drag across several with the mouse, to
 			book them. <code>onMoveBar</code> with <code>moveAcrossRows</code>: drag a bar to
 			other days or to another truck; job A is two bars with one <code>group</code>, so
@@ -299,7 +299,7 @@
 			unitWidth={38}
 		>
 			{#snippet renderCorner()}
-				<span class="text-muted-foreground">Resource</span>
+				<span class="text-(--stuic-color-muted-foreground)">Resource</span>
 			{/snippet}
 			{#snippet renderRowStrip({ row, column })}
 				{@const booked = bookedIn(row, column)}
@@ -369,7 +369,7 @@
 	<!-- ------------------------------------------------------------------ -->
 	<section class="space-y-3">
 		<h2 class="text-lg font-semibold">A window that cannot be drawn</h2>
-		<p class="text-muted-foreground">
+		<p class="text-(--stuic-color-muted-foreground)">
 			Ten years of day columns is more than the chart builds (2000). It keeps its frame
 			and says so instead of throwing; the same window draws as weeks or months.
 		</p>
@@ -393,7 +393,7 @@
 			style="--stuic-gantt-max-height: 14rem;"
 		/>
 
-		<p class="text-muted-foreground">
+		<p class="text-(--stuic-color-muted-foreground)">
 			The <code>invalid</code> snippet replaces the built-in message and gets the reason,
 			here a window whose <code>from</code> is after its <code>to</code>.
 		</p>

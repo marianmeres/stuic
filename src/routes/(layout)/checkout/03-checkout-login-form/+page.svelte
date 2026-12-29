@@ -118,7 +118,8 @@
 	{#if lastSubmittedData}
 		<div class="mt-4">
 			<h3 class="text-sm font-semibold mb-1">Last submitted data:</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					lastSubmittedData,
 					null,
 					2
@@ -128,7 +129,8 @@
 
 	<div class="mt-4">
 		<h3 class="text-sm font-semibold mb-1">Live formData:</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				formData,
 				null,
 				2

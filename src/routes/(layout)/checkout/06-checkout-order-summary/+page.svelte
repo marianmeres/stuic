@@ -200,7 +200,7 @@
 					class:text-lg={isTotal}
 					class:text-green-600={isDiscount}
 					class:border-t={isTotal}
-					class:border-border={isTotal}
+					class:border-(--stuic-color-border)={isTotal}
 					class:mt-2={isTotal}
 					class:pt-2={isTotal}
 				>

@@ -94,21 +94,25 @@ type ListGroupListProps = Omit<
 	{#snippet title()}
 		{group.label}
 		{#if group.optional}
-			<span class="text-muted-foreground font-normal">optional</span>
+			<span class="text-(--stuic-color-muted-foreground) font-normal">optional</span>
 		{/if}
 	{/snippet}
 	{#snippet aside()}
 		<span>{group.requested} pc</span>
 		{#if group.short > 0}
-			<span class="text-destructive">−{group.short}</span>
+			<span class="text-(--stuic-color-surface-destructive-foreground)">
+				−{group.short}
+			</span>
 		{/if}
 	{/snippet}
 	{#snippet renderItem({ item: line })}
 		<span class="font-mono">{line.equipment_code}</span>
 		<span data-grow>{line.equipment_name}</span>
 		<span>×{line.requested}</span>
-		<span class="text-muted-foreground">picked {line.picked}/{line.requested}</span>
-		<span class="text-muted-foreground">{line.location}</span>
+		<span class="text-(--stuic-color-muted-foreground)">
+			picked {line.picked}/{line.requested}
+		</span>
+		<span class="text-(--stuic-color-muted-foreground)">{line.location}</span>
 	{/snippet}
 </ListGroup>
 ```
@@ -130,7 +134,7 @@ No `flex`, `gap`, `px-3 py-2`, `divide-y` or `rounded-md border`.
 	{#snippet renderItem({ item: hit })}
 		<span class="font-mono">{hit.id}</span>
 		<span data-grow>{hit.label}</span>
-		<span class="text-muted-foreground">{hit.meta}</span>
+		<span class="text-(--stuic-color-muted-foreground)">{hit.meta}</span>
 	{/snippet}
 </ListGroup>
 ```
@@ -201,9 +205,11 @@ spaces it. No attribute is needed:
 ```svelte
 {#snippet renderItem({ item: c })}
 	<span data-grow class="font-medium">{c.name}</span>
-	<span class="text-muted-foreground">{c.role}</span>
+	<span class="text-(--stuic-color-muted-foreground)">{c.role}</span>
 	{#if c.clash}
-		<span class="text-destructive basis-full">{c.clash}</span>
+		<span class="text-(--stuic-color-surface-destructive-foreground) basis-full">
+			{c.clash}
+		</span>
 	{/if}
 {/snippet}
 ```

@@ -167,7 +167,7 @@
 	<div>
 		<h2 class="text-sm font-bold mb-2">Event log (last 100)</h2>
 		<pre
-			class="text-xs bg-muted p-3 rounded-md overflow-auto max-h-[80vh] whitespace-pre-wrap">{log
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-auto max-h-[80vh] whitespace-pre-wrap">{log
 				.map(
 					(e) =>
 						`+${String(e.t).padStart(5)}ms  ${e.msg}` +

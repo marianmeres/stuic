@@ -425,11 +425,12 @@
 	<div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-3">
 		<div>
 			<h3 class="text-sm font-semibold mb-1">Current mode</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md">{mode}</pre>
+			<pre class="text-xs bg-(--stuic-color-muted) p-3 rounded-md">{mode}</pre>
 		</div>
 		<div>
 			<h3 class="text-sm font-semibold mb-1">loginData</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					loginData,
 					null,
 					2
@@ -437,7 +438,8 @@
 		</div>
 		<div>
 			<h3 class="text-sm font-semibold mb-1">registerData</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					registerData,
 					null,
 					2
@@ -450,7 +452,8 @@
 			<h3 class="text-sm font-semibold mb-1">
 				Last submitted ({lastSubmit.kind}):
 			</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					lastSubmit.kind === "verify" ? { code: lastSubmit.code } : lastSubmit.data,
 					null,
 					2
@@ -664,7 +667,8 @@
 	{#if bugSubmitLog.length}
 		<div class="mt-4">
 			<h3 class="text-sm font-semibold mb-1">Event log (last 10):</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{bugSubmitLog.join(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{bugSubmitLog.join(
 					"\n"
 				)}</pre>
 		</div>
@@ -721,7 +725,8 @@
 	<div class="grid md:grid-cols-2 gap-4 text-sm mb-4">
 		<div>
 			<h3 class="text-sm font-semibold mb-1">Pending hint (localStorage)</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{resumePendingHint
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{resumePendingHint
 					? JSON.stringify(
 							{
 								email: resumePendingHint.email,
@@ -735,7 +740,8 @@
 		</div>
 		<div>
 			<h3 class="text-sm font-semibold mb-1">Server pending set (mocked)</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					[...resumeServerPending],
 					null,
 					2
@@ -801,7 +807,8 @@
 	{#if resumeLog.length}
 		<div>
 			<h3 class="text-sm font-semibold mb-1">Event log (last 12):</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{resumeLog.join(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{resumeLog.join(
 					"\n"
 				)}</pre>
 		</div>

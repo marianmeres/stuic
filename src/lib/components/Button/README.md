@@ -177,7 +177,7 @@ Notes:
 <!-- Using unstyled for full control -->
 <Button
 	unstyled
-	class="bg-gradient-to-red from-purple-500 to-pink-500 text-white px-4 py-2 rounded-lg"
+	class="bg-linear-to-r from-purple-500 to-pink-500 text-white px-4 py-2 rounded-lg"
 >
 	Gradient Button
 </Button>

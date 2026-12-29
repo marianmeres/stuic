@@ -282,7 +282,8 @@
 	{#if errors.length > 0}
 		<div class="mt-4">
 			<h3 class="text-sm font-semibold mb-1">Validation errors:</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					errors,
 					null,
 					2
@@ -292,7 +293,8 @@
 
 	<div class="mt-4">
 		<h3 class="text-sm font-semibold mb-1">Live address data:</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				address,
 				null,
 				2
@@ -347,7 +349,8 @@
 	{#if billingErrors.length > 0}
 		<div class="mt-4">
 			<h3 class="text-sm font-semibold mb-1">Billing errors:</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					billingErrors,
 					null,
 					2
@@ -427,7 +430,8 @@
 	{#if usErrors.length > 0}
 		<div class="mt-4">
 			<h3 class="text-sm font-semibold mb-1">US validation errors:</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					usErrors,
 					null,
 					2
@@ -510,7 +514,8 @@
 
 	<div class="mt-4">
 		<h3 class="text-sm font-semibold mb-1">Live address data:</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				subAddress,
 				null,
 				2
@@ -564,7 +569,8 @@
 
 	<div class="mt-4">
 		<h3 class="text-sm font-semibold mb-1">Live address data:</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				customStateAddress,
 				null,
 				2
@@ -662,7 +668,8 @@
 
 	<div class="mt-4">
 		<h3 class="text-sm font-semibold mb-1">Live address data:</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				localizedAddress,
 				null,
 				2

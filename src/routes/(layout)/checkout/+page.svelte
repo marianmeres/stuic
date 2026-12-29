@@ -94,14 +94,14 @@
 <div class="max-w-md">
 	<table class="w-full text-sm">
 		<thead>
-			<tr class="border-b border-border">
+			<tr class="border-b border-(--stuic-color-border)">
 				<th class="text-left py-2">Cents</th>
 				<th class="text-left py-2">Output</th>
 			</tr>
 		</thead>
 		<tbody>
 			{#each priceExamples as cents}
-				<tr class="border-b border-border/50">
+				<tr class="border-b border-(--stuic-color-border)/50">
 					<td class="py-2 font-mono">{cents}</td>
 					<td class="py-2 font-mono">{defaultFormatPrice(cents)}</td>
 				</tr>
@@ -120,7 +120,7 @@
 <div class="max-w-xl">
 	<table class="w-full text-sm">
 		<thead>
-			<tr class="border-b border-border">
+			<tr class="border-b border-(--stuic-color-border)">
 				<th class="text-left py-2">Key</th>
 				<th class="text-left py-2">Values</th>
 				<th class="text-left py-2">Result</th>
@@ -128,7 +128,7 @@
 		</thead>
 		<tbody>
 			{#each i18nExamples as { key, values }}
-				<tr class="border-b border-border/50">
+				<tr class="border-b border-(--stuic-color-border)/50">
 					<td class="py-2 font-mono text-xs">{key}</td>
 					<td class="py-2 font-mono text-xs">{values ? JSON.stringify(values) : "—"}</td>
 					<td class="py-2">{t_default(key, values)}</td>
@@ -309,7 +309,8 @@
 <div class="max-w-xl space-y-4">
 	<div>
 		<h3 class="text-sm font-semibold mb-1">createEmptyAddress()</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				emptyAddress,
 				null,
 				2
@@ -317,7 +318,8 @@
 	</div>
 	<div>
 		<h3 class="text-sm font-semibold mb-1">createEmptyCustomerFormData()</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				emptyCustomer,
 				null,
 				2
@@ -325,7 +327,8 @@
 	</div>
 	<div>
 		<h3 class="text-sm font-semibold mb-1">createEmptyLoginFormData()</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				emptyLogin,
 				null,
 				2

@@ -167,7 +167,9 @@
 	Smaller thumbnails, tighter spacing, scrollable, implicitly readonly. Wrap in a
 	DropdownMenu for a real popover.
 </p>
-<div class="max-w-sm border border-border rounded-lg p-2 bg-surface">
+<div
+	class="max-w-sm border border-(--stuic-color-border) rounded-lg p-2 bg-(--stuic-color-surface)"
+>
 	<Cart items={PRODUCTS} variant="compact" formatPrice={fmt}>
 		{#snippet footer()}
 			<div class="flex gap-2 justify-between">
@@ -275,6 +277,8 @@
 
 <!-- ============== COMPACT LOADING ============== -->
 <h2 class="text-lg font-bold mb-4">Compact Loading</h2>
-<div class="max-w-sm border border-border rounded-lg p-2 bg-surface">
+<div
+	class="max-w-sm border border-(--stuic-color-border) rounded-lg p-2 bg-(--stuic-color-surface)"
+>
 	<Cart items={[]} variant="compact" formatPrice={fmt} loading />
 </div>

@@ -116,10 +116,10 @@
 		{
 			type: "custom",
 			content: {
-				html: `<div class="px-2 py-3 text-center border-b border-dropdown-divider dark:border-dropdown-divider-dark">
+				html: `<div class="px-2 py-3 text-center border-b border-(--stuic-dropdown-menu-divider-bg)">
 					<div class="w-12 h-12 bg-blue-500 rounded-full mx-auto mb-2 flex items-center justify-center text-white font-bold">JD</div>
 					<div class="font-semibold">John Doe</div>
-					<div class="text-sm text-dropdown-header dark:text-dropdown-header-dark">john@example.com</div>
+					<div class="text-sm text-(--stuic-dropdown-menu-header-text)">john@example.com</div>
 				</div>`,
 			},
 		},

@@ -82,7 +82,9 @@
 		/>
 	</div>
 
-	<div class="inline-flex items-center gap-1 rounded-xl border border-border p-2">
+	<div
+		class="inline-flex items-center gap-1 rounded-xl border border-(--stuic-color-border) p-2"
+	>
 		<WheelPicker options={hours} bind:value={hour} loop label="Hour" />
 		<span class="text-xl opacity-40 select-none">:</span>
 		<WheelPicker options={minutes} bind:value={minute} loop label="Minute" />
@@ -95,7 +97,7 @@
 		<Button size="sm" onclick={() => ((hour = 0), (minute = 0), (second = 0))}>
 			Midnight
 		</Button>
-		<pre class="text-xs bg-muted p-3 rounded-md">{time}</pre>
+		<pre class="text-xs bg-(--stuic-color-muted) p-3 rounded-md">{time}</pre>
 	</div>
 </section>
 
@@ -111,11 +113,11 @@
 		<FieldSwitch bind:checked={loop} label="loop" name="wp-loop" renderSize="sm" />
 	</div>
 
-	<div class="inline-block rounded-xl border border-border p-2">
+	<div class="inline-block rounded-xl border border-(--stuic-color-border) p-2">
 		<WheelPicker options={days} bind:value={day} {loop} label="Day of month" />
 	</div>
 	<pre
-		class="text-xs bg-muted p-3 rounded-md mt-3 inline-block ml-4 align-middle">{JSON.stringify(
+		class="text-xs bg-(--stuic-color-muted) p-3 rounded-md mt-3 inline-block ml-4 align-middle">{JSON.stringify(
 			{ day, loop }
 		)}</pre>
 </section>
@@ -128,7 +130,7 @@
 		auto-skipped when it would land in the center. <code>onchange</code> fires on settle.
 	</p>
 
-	<div class="inline-block rounded-xl border border-border p-2">
+	<div class="inline-block rounded-xl border border-(--stuic-color-border) p-2">
 		<WheelPicker
 			options={sizes}
 			bind:value={size}
@@ -137,7 +139,7 @@
 		/>
 	</div>
 	<pre
-		class="text-xs bg-muted p-3 rounded-md mt-3 inline-block ml-4 align-middle">{JSON.stringify(
+		class="text-xs bg-(--stuic-color-muted) p-3 rounded-md mt-3 inline-block ml-4 align-middle">{JSON.stringify(
 			{ size, lastChange }
 		)}</pre>
 </section>
@@ -182,7 +184,7 @@
 		/>
 	</div>
 
-	<div class="inline-block rounded-xl border border-border p-2">
+	<div class="inline-block rounded-xl border border-(--stuic-color-border) p-2">
 		<WheelPicker
 			options={weekdays}
 			bind:value={weekday}
@@ -194,7 +196,7 @@
 		/>
 	</div>
 	<pre
-		class="text-xs bg-muted p-3 rounded-md mt-3 inline-block ml-4 align-middle">{JSON.stringify(
+		class="text-xs bg-(--stuic-color-muted) p-3 rounded-md mt-3 inline-block ml-4 align-middle">{JSON.stringify(
 			{ weekday, visibleCount, itemHeight, unstyled }
 		)}</pre>
 </section>

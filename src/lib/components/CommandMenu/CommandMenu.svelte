@@ -395,7 +395,7 @@
 				placeholder={searchPlaceholder ?? t("search_placeholder")}
 				classInputBoxWrap={twMerge(
 					// always look like focused
-					`border-primary border-(--stuic-input-accent)`,
+					`border-(--stuic-input-accent)`,
 					`ring-(--stuic-input-accent)/20 ring-4`
 				)}
 				onkeydown={(e) => {

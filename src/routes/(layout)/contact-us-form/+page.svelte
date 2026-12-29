@@ -245,7 +245,9 @@
 			<pre
 				class={[
 					"text-xs p-3 rounded-md overflow-x-auto",
-					lastBotCheck.isLikelyBot ? "bg-destructive/10 text-destructive" : "bg-muted",
+					lastBotCheck.isLikelyBot
+						? "bg-(--stuic-color-surface-destructive) text-(--stuic-color-surface-destructive-foreground)"
+						: "bg-(--stuic-color-muted)",
 				]}>{JSON.stringify(lastBotCheck, null, 2)}</pre>
 		</div>
 	{/if}
@@ -253,7 +255,8 @@
 	{#if lastSubmittedData}
 		<div class="mt-4">
 			<h3 class="text-sm font-semibold mb-1">Last submitted data:</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+			<pre
+				class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 					lastSubmittedData,
 					null,
 					2
@@ -263,7 +266,8 @@
 
 	<div class="mt-4">
 		<h3 class="text-sm font-semibold mb-1">Live formData:</h3>
-		<pre class="text-xs bg-muted p-3 rounded-md overflow-x-auto">{JSON.stringify(
+		<pre
+			class="text-xs bg-(--stuic-color-muted) p-3 rounded-md overflow-x-auto">{JSON.stringify(
 				formData,
 				null,
 				2
@@ -390,7 +394,9 @@
 			name="contact-consent"
 		/>
 		{#if fieldError("consent")}
-			<div class="text-xs text-destructive mt-1">{fieldError("consent")}</div>
+			<div class="text-xs text-(--stuic-color-surface-destructive-foreground) mt-1">
+				{fieldError("consent")}
+			</div>
 		{/if}
 	</div>
 {/snippet}

@@ -61,11 +61,15 @@
 	<div class="grid grid-cols-2 gap-3 mt-3">
 		<div>
 			<h3 class="text-sm font-semibold mb-1">Live value</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md">{JSON.stringify(value1)}</pre>
+			<pre class="text-xs bg-(--stuic-color-muted) p-3 rounded-md">{JSON.stringify(
+					value1
+				)}</pre>
 		</div>
 		<div>
 			<h3 class="text-sm font-semibold mb-1">Last onComplete</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md">{JSON.stringify(lastComplete1)}</pre>
+			<pre class="text-xs bg-(--stuic-color-muted) p-3 rounded-md">{JSON.stringify(
+					lastComplete1
+				)}</pre>
 		</div>
 	</div>
 
@@ -86,7 +90,7 @@
 		<Button size="sm" onclick={() => (length2 = 8)}>length=8</Button>
 	</div>
 	<OtpInput bind:value={value2} length={length2} autoFocus={false} />
-	<pre class="text-xs bg-muted p-3 rounded-md mt-3">{JSON.stringify({
+	<pre class="text-xs bg-(--stuic-color-muted) p-3 rounded-md mt-3">{JSON.stringify({
 			length: length2,
 			value: value2,
 		})}</pre>
@@ -98,7 +102,9 @@
 		<code>mode="alphanumeric"</code> allows letters as well as digits.
 	</p>
 	<OtpInput bind:value={value3} mode="alphanumeric" length={6} autoFocus={false} />
-	<pre class="text-xs bg-muted p-3 rounded-md mt-3">{JSON.stringify(value3)}</pre>
+	<pre class="text-xs bg-(--stuic-color-muted) p-3 rounded-md mt-3">{JSON.stringify(
+			value3
+		)}</pre>
 </section>
 
 <section class="mb-12">
@@ -107,5 +113,7 @@
 		Bindable <code>value</code> can be set externally to seed slots.
 	</p>
 	<OtpInput bind:value={value4} mode="alphanumeric" length={6} autoFocus={false} />
-	<pre class="text-xs bg-muted p-3 rounded-md mt-3">{JSON.stringify(value4)}</pre>
+	<pre class="text-xs bg-(--stuic-color-muted) p-3 rounded-md mt-3">{JSON.stringify(
+			value4
+		)}</pre>
 </section>

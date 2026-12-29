@@ -181,9 +181,9 @@
 			>
 				<span
 					class="inline-flex items-center justify-center size-5 rounded-full text-xs"
-					class:bg-foreground={isCurrent}
-					class:text-background={isCurrent}
-					class:bg-muted={!isCurrent}
+					class:bg-(--stuic-color-foreground)={isCurrent}
+					class:text-(--stuic-color-background)={isCurrent}
+					class:bg-(--stuic-color-muted)={!isCurrent}
 				>
 					{index + 1}
 				</span>
