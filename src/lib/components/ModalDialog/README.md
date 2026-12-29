@@ -120,6 +120,10 @@ Safari makes no scroll container a Tab stop, so there a text that scrolls is out
 
 On close the focus returns to the opener: the element or click event passed to `open()`, otherwise the element that had the focus when `open()` was called. When nothing had it (Safari does not focus a button on a click), the opener is the control that was pressed, which the event being handled at that moment tells. A dialog opened outside of any event, with the focus nowhere, has no opener: name it with `setOpener(el)`.
 
+## Escape without the focus
+
+The browser closes a modal `<dialog>` by itself when Escape is pressed while nothing in it has the focus (the focused control was removed or disabled, as a "Save" button is while it saves), and on the Back gesture of Android. `ModalDialog` treats both as an Escape in the dialog: `noEscapeClose`, `preEscapeClose` and `preClose` count, and the focus returns to the opener. The same goes for a `<form method="dialog">` in the content, so with `noEscapeClose` such a form does not close the dialog: call `close()` instead.
+
 ## CSS Variables
 
 ### Component Tokens

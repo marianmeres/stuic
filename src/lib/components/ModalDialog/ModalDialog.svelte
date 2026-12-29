@@ -172,7 +172,7 @@
 	// Note, that this will also reset if nested... (which is not desired, but ignoring)
 	onDestroy(BodyScroll.unlock);
 
-	async function _onEscapeKeydown(e: KeyboardEvent) {
+	function _onEscapeKeydown(e: KeyboardEvent) {
 		if (e.key === "Escape" && visible) {
 			// do not allow built-in close on escape
 			e.preventDefault();
@@ -180,25 +180,53 @@
 			e.stopPropagation();
 			// do not allow additional onkeydown listeners on this dialog
 			e.stopImmediatePropagation();
-
-			// `noEscapeClose` short-circuits (unchanged). `_isEscaping` is a
-			// re-entrancy latch: with an async `preEscapeClose` veto, a rapid
-			// second Escape would otherwise invoke the hook again and stack a
-			// duplicate confirm. It resets in `finally`, so a vetoed close can be
-			// retried on a subsequent Escape.
-			if (noEscapeClose || _isEscaping) return;
-			_isEscaping = true;
-			try {
-				// explicit false prevents close
-				const allowed = await preEscapeClose?.();
-				if (allowed !== false) {
-					// `preClose` will be handled next
-					close();
-				}
-			} finally {
-				_isEscaping = false;
-			}
+			_escape();
 		}
+	}
+
+	async function _escape() {
+		// `noEscapeClose` short-circuits (unchanged). `_isEscaping` is a
+		// re-entrancy latch: with an async `preEscapeClose` veto, a rapid
+		// second Escape would otherwise invoke the hook again and stack a
+		// duplicate confirm. It resets in `finally`, so a vetoed close can be
+		// retried on a subsequent Escape.
+		if (noEscapeClose || _isEscaping) return;
+		_isEscaping = true;
+		try {
+			// explicit false prevents close
+			const allowed = await preEscapeClose?.();
+			if (allowed !== false) {
+				// `preClose` will be handled next
+				close();
+			}
+		} finally {
+			_isEscaping = false;
+		}
+	}
+
+	// The keydown above comes only while the focus is in the dialog. Without it (the focused
+	// control was removed or disabled), and for the Back gesture of Android, the browser
+	// closes the dialog itself. `visible` would not know, and the dialog would stay on
+	// screen, no longer modal: its `flex` class displays it whether it is open or not. So
+	// that close is refused, and asked for in the usual way.
+	function _onNativeCancel(e: Event) {
+		// `cancel` of a file input in the dialog bubbles up to here
+		if (e.target !== dialog || !visible) return;
+		// Chromium lets a page refuse only once between two user actions. After that the
+		// dialog closes in any case, and `_onNativeClose` goes on.
+		if (!e.cancelable) return;
+		e.preventDefault();
+		_escape();
+	}
+
+	// Closed by the browser, or by a `<form method="dialog">`. After `close()` there is
+	// nothing to do: `visible` is false by then, or the dialog is open again.
+	function _onNativeClose(e: Event) {
+		if (e.target !== dialog || !visible || dialog.open) return;
+		// Open again first: the hooks may refuse, or take their time.
+		dialog.showModal();
+		focusOnOpen();
+		_escape();
 	}
 
 	// $inspect("Modal dialog mounted, is visible:", visible).with(clog);
@@ -230,6 +258,8 @@
 			}
 		}}
 		onkeydown={_onEscapeKeydown}
+		oncancel={_onNativeCancel}
+		onclose={_onNativeClose}
 	>
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
