@@ -83,11 +83,13 @@
 	<div class="mt-4 grid grid-cols-2 gap-3">
 		<div>
 			<h3 class="text-sm font-semibold mb-1">Last submitted code</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md">{JSON.stringify(lastCode)}</pre>
+			<pre class="text-xs bg-(--stuic-color-muted) p-3 rounded-md">{JSON.stringify(
+					lastCode
+				)}</pre>
 		</div>
 		<div>
 			<h3 class="text-sm font-semibold mb-1">Resend count</h3>
-			<pre class="text-xs bg-muted p-3 rounded-md">{resentCount}</pre>
+			<pre class="text-xs bg-(--stuic-color-muted) p-3 rounded-md">{resentCount}</pre>
 		</div>
 	</div>
 	<div class="mt-3">
@@ -113,6 +115,24 @@
 		<EmailVerifyForm
 			email="someone@example.com"
 			onSubmit={(code) => alert("Submitted: " + code)}
+			otpInputProps={{ autoFocus: false }}
+		/>
+	</div>
+</section>
+
+<section class="mb-12">
+	<h2 class="text-lg font-bold mb-2">Boxed input</h2>
+	<p class="text-sm opacity-60 mb-4">
+		With <code>classInputBox="rounded-lg bg-(--stuic-color-muted) p-6"</code> — the box around
+		the error, the code input and the submit button. Without the prop there is no box.
+	</p>
+	<div class="max-w-sm">
+		<EmailVerifyForm
+			email="user@example.com"
+			onSubmit={(code) => alert("Submitted: " + code)}
+			onResend={handleResend}
+			resendCooldownSeconds={5}
+			classInputBox="rounded-lg bg-(--stuic-color-muted) p-6"
 			otpInputProps={{ autoFocus: false }}
 		/>
 	</div>

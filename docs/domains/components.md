@@ -506,6 +506,7 @@ Post-registration email-verify form. Drop-in peer to `LoginForm` / `RegisterForm
 | `notifications`         | `NotificationsStack`          | —        | Route errors to notifications                             |
 | `submitButton`          | `Snippet`                     | —        | Override submit section                                   |
 | `footer`                | `Snippet`                     | —        | Content below resend control                              |
+| `classInputBox`         | `string`                      | —        | Adds a box around error, OTP, hint and submit             |
 | `t`                     | `TranslateFn`                 | built-in | Translation function                                      |
 
 ### CSS Tokens

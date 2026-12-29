@@ -1,6 +1,7 @@
 import { render } from "vitest-browser-svelte";
 import { expect, test, vi } from "vitest";
 import EmailVerifyForm from "./EmailVerifyForm.svelte";
+import "./index.css";
 
 // EmailVerifyForm is a <form> around an OtpInput, a submit button and an optional resend
 // control. The OTP input auto-focuses by default; these tests turn that off so focus does not
@@ -48,4 +49,48 @@ test("completing the code submits it once", async () => {
 	}
 	expect(onSubmit).toHaveBeenCalledOnce();
 	expect(onSubmit).toHaveBeenCalledWith("1234");
+});
+
+// A box between the form and its fields would cut them off from the form's own spacing
+// (`space-y-4` on an unstyled form styles its direct children), so there is none by default.
+test.each([false, true])("no classInputBox, no box (unstyled: %s)", async (unstyled) => {
+	const screen = await render(EmailVerifyForm, { ...base, unstyled });
+	const form = screen.container.querySelector("form")!;
+	expect(
+		screen.container.querySelector(".stuic-otp-input")!.parentElement!.parentElement
+	).toBe(form);
+	expect(
+		screen.container.querySelector("button[type=submit]")!.parentElement!.parentElement
+	).toBe(form);
+});
+
+test("the box spaces its content with the form's gap", async () => {
+	const screen = await render(EmailVerifyForm, {
+		...base,
+		style: "gap: 24px",
+		classInputBox: "my-box",
+	});
+	const box = screen.container.querySelector<HTMLElement>(".my-box")!;
+	expect(getComputedStyle(box).rowGap).toBe("24px");
+});
+
+test("classInputBox lands on the box around the OTP input and the submit button", async () => {
+	const screen = await render(EmailVerifyForm, {
+		...base,
+		onResend: () => {},
+		classInputBox: "my-box",
+	});
+	const box = screen.container.querySelector<HTMLElement>(".my-box")!;
+	expect(box.querySelector(".stuic-otp-input")).not.toBeNull();
+	expect(box.querySelector("button[type=submit]")).not.toBeNull();
+	expect(box.querySelector(".stuic-email-verify-form-resend")).toBeNull();
+});
+
+test("unstyled leaves only classInputBox on the box", async () => {
+	const screen = await render(EmailVerifyForm, {
+		...base,
+		unstyled: true,
+		classInputBox: "my-box",
+	});
+	expect(screen.container.querySelector(".my-box")!.className).toBe("my-box");
 });

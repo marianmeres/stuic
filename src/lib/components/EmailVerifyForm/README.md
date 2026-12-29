@@ -35,6 +35,23 @@ The form owns:
 />
 ```
 
+### Boxed input
+
+`classInputBox` puts a box around the error, the OTP input, the attempts hint and the submit
+button, with the look you give it. The heading, the subhead and the resend control stay outside.
+Without the prop there is no box element at all.
+
+```svelte
+<EmailVerifyForm
+	{email}
+	{onSubmit}
+	classInputBox="rounded-lg bg-(--stuic-color-muted) p-6"
+/>
+```
+
+The box spaces its content with the form's own gap. With `unstyled` it gets your class only, so
+include the spacing in it (e.g. `space-y-4`).
+
 ## Props
 
 | Prop                    | Type                          | Default  | Description                                                                                                             |
@@ -55,6 +72,7 @@ The form owns:
 | `t`                     | `TranslateFn`                 | English  | i18n function — see [i18n](#i18n)                                                                                       |
 | `unstyled`              | `boolean`                     | `false`  | Skip default styling                                                                                                    |
 | `class`                 | `string`                      | —        | Additional CSS classes on the form root                                                                                 |
+| `classInputBox`         | `string`                      | —        | Puts a box with this class around the error, OTP input, attempts hint and submit button                                 |
 | `el`                    | `HTMLFormElement`             | —        | Bindable form element                                                                                                   |
 
 ## i18n

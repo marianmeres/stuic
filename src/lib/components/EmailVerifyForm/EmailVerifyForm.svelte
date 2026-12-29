@@ -62,6 +62,13 @@
 		t?: TranslateFn;
 		unstyled?: boolean;
 		class?: string;
+
+		/**
+		 * Puts a box with this class around the input part of the form: the error, the OTP
+		 * input, the attempts hint and the submit button. No box is rendered without it.
+		 */
+		classInputBox?: string;
+
 		el?: HTMLFormElement;
 	}
 </script>
@@ -92,6 +99,7 @@
 		t: tProp,
 		unstyled = false,
 		class: classProp,
+		classInputBox,
 		el = $bindable(),
 		...rest
 	}: Props = $props();
@@ -200,6 +208,10 @@
 		unstyled ? classProp : twMerge("stuic-email-verify-form", classProp)
 	);
 
+	let _classInputBox = $derived(
+		unstyled ? classInputBox : twMerge("stuic-email-verify-form-input-box", classInputBox)
+	);
+
 	let submitDisabled = $derived(code.length !== codeLength || isSubmitting);
 
 	// Imperative API ----------------------------------------------------------
@@ -224,20 +236,7 @@
 	}
 </script>
 
-<form bind:this={formEl} class={_class} onsubmit={handleFormSubmit} {...rest}>
-	<!-- Heading -->
-	{#if heading !== false}
-		<H level={2} class={unstyled ? undefined : "stuic-email-verify-form-heading"}>
-			{typeof heading === "string" ? heading : t("email_verify_form.heading")}
-		</H>
-	{/if}
-
-	<!-- Subheading with bolded email -->
-	<p class={unstyled ? undefined : "stuic-email-verify-form-subheading"}>
-		<!-- email is HTML-escaped before substitution; the surrounding template is i18n-controlled -->
-		{@html subheadingHtml}
-	</p>
-
+{#snippet inputPart()}
 	<!-- General error alert -->
 	<DismissibleMessage message={error} intent="destructive" onDismiss={false} />
 
@@ -269,6 +268,31 @@
 				{isSubmitting ? t("email_verify_form.submitting") : t("email_verify_form.submit")}
 			</Button>
 		</div>
+	{/if}
+{/snippet}
+
+<form bind:this={formEl} class={_class} onsubmit={handleFormSubmit} {...rest}>
+	<!-- Heading -->
+	{#if heading !== false}
+		<H level={2} class={unstyled ? undefined : "stuic-email-verify-form-heading"}>
+			{typeof heading === "string" ? heading : t("email_verify_form.heading")}
+		</H>
+	{/if}
+
+	<!-- Subheading with bolded email -->
+	<p class={unstyled ? undefined : "stuic-email-verify-form-subheading"}>
+		<!-- email is HTML-escaped before substitution; the surrounding template is i18n-controlled -->
+		{@html subheadingHtml}
+	</p>
+
+	<!-- No box without a class for it: the fields stay direct children of the form, so the
+	     form's own spacing (its gap, or a `space-y-*` with `unstyled`) reaches them. -->
+	{#if classInputBox}
+		<div class={_classInputBox}>
+			{@render inputPart()}
+		</div>
+	{:else}
+		{@render inputPart()}
 	{/if}
 
 	<!-- Resend control -->

@@ -27,6 +27,14 @@
 		text-align: center;
 	}
 
+	/* Rendered only with `classInputBox`. Layout only, the look comes from that class.
+	   `inherit` so that a gap set on the form (token or class) applies here too. */
+	.stuic-email-verify-form-input-box {
+		display: flex;
+		flex-direction: column;
+		gap: inherit;
+	}
+
 	.stuic-email-verify-form-otp {
 		display: flex;
 		justify-content: center;
