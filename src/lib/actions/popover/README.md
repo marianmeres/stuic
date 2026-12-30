@@ -19,8 +19,10 @@ A Svelte action that displays an anchored popover using CSS Anchor Positioning, 
 | `closeOnEscape`       | `boolean`                                    | `true`                                        | Close on Escape key                                                                                |
 | `showBackdrop`        | `boolean`                                    | `true`                                        | Show backdrop in fallback mode                                                                     |
 | `forceFallback`       | `boolean`                                    | `false`                                       | Force centered modal mode                                                                          |
-| `onShow`              | `() => void`                                 | -                                             | Callback when popover opens                                                                        |
-| `onHide`              | `() => void`                                 | -                                             | Callback when popover closes                                                                       |
+| `onShow`              | `() => void`                                 | -                                             | Callback when popover opens (see [Opening and closing](#opening-and-closing))                      |
+| `onHide`              | `() => void`                                 | -                                             | Callback when popover has closed, once for each time it closes                                     |
+| `open`                | `boolean`                                    | -                                             | Opens and closes the popover when its value changes                                                |
+| `id`                  | `string`                                     | -                                             | Name for `openPopover(id)`, `closePopover(id)`, `togglePopover(id)` and `isPopoverOpen(id)`        |
 | `container`           | `HTMLElement \| (() => HTMLElement \| null)` | closest open `<dialog>`, else `document.body` | Where to append the popover — pass a bounded shell to keep the overlay inside its stacking context |
 
 ## Positions
@@ -158,6 +160,18 @@ it:
 	Framed
 </button>
 ```
+
+## Opening and closing
+
+- **No room next to the anchor.** A popover that overflows sideways wherever it is anchored is
+  shown as the centered modal instead, right after it opened. It counts as open all the while, but
+  its content is rendered anew: `onShow` is called a second time, `onHide` is not. The old content
+  loses the focus if it had it, and a `closePopover(id)` or `togglePopover(id)` called right in
+  that `focusout` is ignored, so content that closes itself when the focus leaves it stays open.
+  (Setting the `open` option to `false` there still closes it.)
+- **Closing takes 200 ms.** The popover fades out, then it leaves the page and `onHide` is called.
+  Opened again before that, the old one leaves at once: `onHide` is called first, then the new one
+  is shown.
 
 ## Helper Function
 

@@ -1,4 +1,4 @@
-import { mount, unmount } from "svelte";
+import { mount, unmount, untrack } from "svelte";
 import { twMerge } from "../../utils/tw-merge.js";
 import { addAnchorName, removeAnchorName } from "../../utils/anchor-name.js";
 import { clampIntoViewport } from "../../utils/anchor-position.js";
@@ -216,9 +216,11 @@ export interface PopoverOptions {
 	showBackdrop?: boolean;
 	/** Force fallback mode (centered modal) even if CSS Anchor Positioning is supported */
 	forceFallback?: boolean;
-	/** Callback when popover opens */
+	/** Callback when popover opens (again when it finds no room next to its anchor, and
+	 *  its content is rendered anew in the centered modal) */
 	onShow?: () => void;
-	/** Callback when popover hides */
+	/** Callback when popover has hidden: once it has faded out, or as it is shown again
+	 *  before that. Once for each time it closes. */
 	onHide?: () => void;
 	/** Debug mode */
 	debug?: boolean;
@@ -344,10 +346,11 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 	let mountedComponent: ReturnType<typeof mount> | null = null;
 	let showTimer: ReturnType<typeof setTimeout> | null = null;
 	let hideTimer: ReturnType<typeof setTimeout> | null = null;
+	let cleanupTimer: ReturnType<typeof setTimeout> | null = null; // set while fading out
 	let isVisible = false;
 	let do_debug = false;
 	let prevOpen: boolean | undefined = undefined;
-	let switchingToFallback = false; // flag to prevent recursion during fallback switch
+	let switchingToFallback = false; // set while the anchored popover is taken out for the modal
 	let unfollow: (() => void) | null = null;
 
 	// Unique identifiers
@@ -483,12 +486,43 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 		}
 	}
 
+	/**
+	 * Take everything out of the page, at once. The references go first: taking out an
+	 * element that has the focus fires `focusout` right here, and its listener may well
+	 * open or close this popover.
+	 */
+	function removeElements() {
+		const component = mountedComponent;
+		const elements = [popoverEl, backdropEl, wrapperEl];
+		mountedComponent = null;
+		popoverEl = null;
+		backdropEl = null;
+		wrapperEl = null;
+
+		if (component) unmount(component);
+		elements.forEach((el) => el?.remove());
+	}
+
+	/** The last step of `hide()`, due once faded out, or earlier when shown again before that. */
+	function finishHide() {
+		if (!cleanupTimer) return;
+		clearTimeout(cleanupTimer);
+		cleanupTimer = null;
+
+		removeElements();
+		// untracked: `show()` can run in the options effect, which must not depend on
+		// what the callback reads
+		untrack(() => currentOptions.onHide?.());
+	}
+
 	// Show popover
 	function show() {
 		debug("show()", { enabled: currentOptions.enabled, content: currentOptions.content });
 		clearTimers();
 
 		if (!currentOptions.enabled || !currentOptions.content) return;
+		// Before the check below, as `onHide` may have opened it already
+		finishHide();
 		if (isVisible) return;
 
 		// Close other popovers if requested
@@ -621,15 +655,20 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 		popoverEl.classList.add("pop-block");
 		// laid out now: check the engine's placement before anything is painted
 		if (useAnchorPositioning) placeAnchored();
+		// By the time a frame comes, this popover may be closed, or another one shown
+		const shownEl = popoverEl;
+		const isStillShown = () => isVisible && popoverEl === shownEl;
 		requestAnimationFrame(() => {
-			popoverEl?.classList.add("pop-visible");
-			backdropEl?.classList.add("pop-visible");
+			if (isStillShown()) {
+				popoverEl?.classList.add("pop-visible");
+				backdropEl?.classList.add("pop-visible");
+			}
 
 			// Check for viewport overflow and switch to fallback if needed
-			if (useAnchorPositioning && popoverEl && !switchingToFallback) {
+			if (useAnchorPositioning && isStillShown()) {
 				// Use another RAF to let browser finalize positioning
 				requestAnimationFrame(() => {
-					if (!popoverEl) return;
+					if (!popoverEl || !isStillShown()) return;
 
 					// A second look at the engine's placement (content can still
 					// have changed size since the first one).
@@ -650,16 +689,14 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 					// is too wide to fit anchored — fall back to the centered modal.
 					if (rect.left < cb.left || rect.right > cb.right) {
 						debug("overflow detected, switching to fallback mode");
-						switchingToFallback = true;
 
-						// Quick cleanup (skip transition)
+						// Quick cleanup (skip transition). The popover counts as open all
+						// the while, and `hide()` does nothing: the content loses its focus
+						// here, which is no reason to close.
 						stopFollowing();
-						if (mountedComponent) {
-							unmount(mountedComponent);
-							mountedComponent = null;
-						}
-						popoverEl.remove();
-						popoverEl = null;
+						switchingToFallback = true;
+						removeElements();
+						switchingToFallback = false;
 						isVisible = false;
 
 						// Re-show in fallback mode
@@ -667,9 +704,6 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 						currentOptions.forceFallback = true;
 						show();
 						currentOptions.forceFallback = originalForceFallback;
-
-						switchingToFallback = false;
-						return;
 					}
 				});
 			}
@@ -702,7 +736,7 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 		debug("hide()");
 		clearTimers();
 
-		if (!isVisible) return;
+		if (!isVisible || switchingToFallback) return;
 		isVisible = false;
 		if (currentOptions.id) {
 			popoverOpenStates[currentOptions.id] = false;
@@ -727,24 +761,7 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 		popoverEl?.classList.remove("pop-visible");
 		backdropEl?.classList.remove("pop-visible");
 
-		setTimeout(() => {
-			// Cleanup mounted component
-			if (mountedComponent) {
-				unmount(mountedComponent);
-				mountedComponent = null;
-			}
-
-			// Remove elements
-			popoverEl?.remove();
-			backdropEl?.remove();
-			wrapperEl?.remove();
-
-			popoverEl = null;
-			backdropEl = null;
-			wrapperEl = null;
-
-			currentOptions.onHide?.();
-		}, TRANSITION);
+		cleanupTimer = setTimeout(finishHide, TRANSITION);
 	}
 
 	function scheduleShow() {
@@ -861,18 +878,12 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 			removeAnchorName(anchorEl, anchorName);
 
 			// Cleanup popover on unmount
-			if (mountedComponent) {
-				unmount(mountedComponent);
-				mountedComponent = null;
-			}
-			// Unlock body scroll if we were in fallback mode
-			if (wrapperEl) {
+			// Unlock body scroll if we are in fallback mode (while fading out, `hide()` already did)
+			if (isVisible && wrapperEl) {
 				BodyScroll.unlock();
 			}
+			isVisible = false;
 			stopFollowing();
-			popoverEl?.remove();
-			backdropEl?.remove();
-			wrapperEl?.remove();
 			clearTimers();
 
 			// Unregister from open popovers
@@ -886,6 +897,10 @@ export function popover(anchorEl: HTMLElement, fn?: () => PopoverOptions) {
 
 			document.removeEventListener("keydown", onEscape);
 			document.removeEventListener("click", onClickOutside);
+
+			// Unregistered by now, so nothing this sets off can open it again. A pending
+			// `finishHide` is left to run, for its `onHide`.
+			removeElements();
 		};
 	});
 }
